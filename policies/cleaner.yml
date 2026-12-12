@@ -1,0 +1,33 @@
+role: cleaner
+summary: Deletes stale automation branches whose PR is merged or closed. Reports only until config cleaner.delete is true.
+
+github:                     # must match the cleaner job in run-role.yml
+  contents: write
+  pull-requests: read
+
+runtime:
+  install: false
+
+claude:
+  model: sonnet
+  max_turns: 30
+  allowed_tools:
+    - Bash(git fetch *)
+    - Bash(git branch -r *)
+    - Bash(git for-each-ref *)
+    - Bash(git log *)
+    - Bash(git ls-remote *)
+    - Bash(gh pr list *)
+    - Bash(gh pr view *)
+    - Bash(git push origin --delete {{branch_prefix}}*)
+  disallowed_tools:
+    - Edit
+    - Write
+    - Bash(git push origin --delete {{base_branch}}*)
+    - Bash(git push --force *)
+    - Bash(git commit *)
+    - Bash(gh api *)
+
+limits:
+  max_deletions: 20
+may_set_labels: []

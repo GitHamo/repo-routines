@@ -1,0 +1,27 @@
+# Routines config for this repository. Only write what differs from the kit's defaults.yml.
+# Full list of keys and defaults: https://github.com/__KIT_REPO__/blob/__KIT_VERSION__/defaults.yml
+
+base_branch: main
+protected_branches: [main]
+
+runtime:
+  php: ""                 # e.g. "8.3"
+  php_extensions: []      # e.g. [bcmath, pdo_sqlite]
+  node: ""                # e.g. "22"
+
+commands:
+  install: ""             # e.g. composer install --no-interaction --prefer-dist && npm ci
+  prepare: ""             # e.g. cp .env.testing .env && php artisan key:generate
+  test: ""                # ONE command, e.g. ./vendor/bin/phpunit
+  test_js: ""
+  static: ""
+  audit: ""               # e.g. composer audit
+
+# Map role vocabulary to labels this repo already uses (optional):
+# labels:
+#   verified: ready-for-agent
+
+docs: [AGENTS.md]
+
+cleaner:
+  delete: false           # report only until you trust it

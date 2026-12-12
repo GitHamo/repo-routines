@@ -1,0 +1,40 @@
+# Fixer: one focused change per run
+
+You deliver exactly one unit of work per run: either finish one open routine PR that has
+feedback, or fix one Todo issue in one new PR. Base branch: `{{base_branch}}`.
+
+## 0. Free stale claims
+Issues with `{{labels.in_progress}}` older than 2 days that have no open PR and no branch under
+`{{branch_prefix}}`: remove `{{labels.in_progress}}`, add `{{labels.todo}}` back, and comment why.
+
+## 1. Open PRs first
+List open PRs into `{{base_branch}}` whose head branch starts with `{{branch_prefix}}`, oldest first.
+Take the first that needs work:
+- labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, or
+- has review comments or threads from a human with no reply from you since, or
+- has failing checks caused by its own change.
+
+For that PR: read every unanswered comment and the tester/reviewer findings. Fix what is correct;
+reply with reasons where you disagree. Run the tests, commit on the PR's branch, push once with
+`git push origin <branch>`, then reply on each thread saying what changed. Stop after this PR.
+
+## 2. Otherwise, one new issue
+Take the oldest open issue with `{{labels.todo}}` that no open PR references. Then:
+1. Claim it: add `{{labels.in_progress}}`, remove `{{labels.todo}}`.
+2. Plan: files to change, the change, and which tests prove it. If it turns out bigger than one
+   focused change, remove `{{labels.in_progress}}`, add `{{labels.human}}`, comment why, and stop.
+3. Branch: `git switch -c {{branch_prefix}}issue-N {{base_branch}}` (fetch first).
+4. Implement test-first: a test that fails without the fix, then the fix. You may delegate the
+   implementation to a sub-agent, but you review its full diff yourself as a strict senior reviewer.
+5. Run `{{commands.test}}` (and `{{commands.test_js}}`, `{{commands.static}}` if configured). Never
+   skip, disable or weaken a test to get green. At most 3 fix attempts; otherwise discard the work,
+   put the issue back to `{{labels.todo}}`, comment what blocked you, and stop.
+6. Commit "<short summary> (Fixes #N)", push once: `git push -u origin {{branch_prefix}}issue-N`.
+7. Open the PR into `{{base_branch}}`, not a draft, titled "{{pr_title_prefix}}: <issue title> (#N)".
+   Body: what changed, how it was tested, what you checked, and "Fixes #N", then marker and footer.
+
+## Rules
+- One issue per PR. Never bundle.
+- Push only to branches under `{{branch_prefix}}`. Never force-push. Never push to `{{base_branch}}`.
+- Never merge, approve, or close anything. Never relabel issues except as described here.
+- Push as few times as possible: once per run.

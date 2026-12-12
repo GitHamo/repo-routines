@@ -1,0 +1,61 @@
+# Default project config. A project's .routines/config.yml is merged on top of this,
+# so a project only writes what differs.
+
+repo: ""                      # filled from GITHUB_REPOSITORY at runtime when empty
+base_branch: main
+protected_branches: [main]
+branch_prefix: claude/        # the only branches routines may push or delete
+pr_title_prefix: "Routine fix"
+
+runtime:
+  php: ""                     # e.g. "8.3"; empty = no PHP
+  php_extensions: []
+  node: ""                    # e.g. "22"; empty = no Node
+
+commands:                     # each must be ONE command (no && chains) except install/prepare
+  install: ""                 # run by the engine before Claude, for roles that need it
+  prepare: ""                 # run by the engine after install
+  test: ""
+  test_js: ""
+  static: ""
+  audit: ""
+
+labels:                       # role vocabulary -> label names in this repo
+  needs_triage: needs-triage
+  needs_info: needs-info
+  verified: verified
+  todo: todo
+  in_progress: in-progress
+  blocked: blocked
+  human: needs-human
+  wontfix: wontfix
+  size_s: "size:S"
+  size_m: "size:M"
+  size_l: "size:L"
+  test_passed: "test:passed"
+  test_failed: "test:failed"
+  review_ok: "review:ok"
+  review_changes: "review:changes"
+  source_reviewer: "source:reviewer"
+
+limits:                       # a project may lower these; roles never exceed policy limits
+  items_per_run: 5
+  todo_wip: 3
+  reviewer_new_issues: 3
+  stale_branch_days: 14
+
+roles_enabled: [reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
+
+cleaner:
+  delete: false               # false = report only. Set true once the reports look right.
+
+models: {}                    # optional per-role model override, e.g. { planner: sonnet }
+
+git:
+  user_name: "routines-bot"
+  user_email: "41898282+github-actions[bot]@users.noreply.github.com"
+
+docs: [AGENTS.md]             # extra project files every role reads (missing files are skipped)
+
+report:
+  step_summary: false         # true = show Claude's report in the Actions run summary

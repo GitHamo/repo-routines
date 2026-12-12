@@ -1,0 +1,92 @@
+name: Run routine role
+description: Prepares the runtime, builds the prompt and tool list for one role, and runs Claude Code.
+
+inputs:
+  role:
+    description: Role name, matching roles/<role>.md and policies/<role>.yml
+    required: true
+  claude_code_oauth_token:
+    description: Subscription token from `claude setup-token`
+    required: true
+  gh_token:
+    description: Token used by git and the gh CLI during the run
+    required: true
+  private_packages_token:
+    description: Optional token for private Composer/npm packages (used only while installing)
+    required: false
+    default: ""
+  kit_path:
+    description: Where the kit was checked out, relative to the workspace
+    required: false
+    default: .routines-kit
+
+runs:
+  using: composite
+  steps:
+    - name: Keep the kit out of git
+      shell: bash
+      env:
+        KIT_PATH: ${{ inputs.kit_path }}
+      run: echo "/${KIT_PATH}/" >> .git/info/exclude
+
+    - name: Read project config and role policy
+      id: cfg
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        ROLE: ${{ inputs.role }}
+      run: '"$KIT/scripts/read-config.sh"'
+
+    - name: Set up PHP
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.php != ''
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ steps.cfg.outputs.php }}
+        extensions: ${{ steps.cfg.outputs.php_extensions }}
+        tools: composer:v2
+        coverage: none
+
+    - name: Set up Node
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.node != ''
+      uses: actions/setup-node@v5
+      with:
+        node-version: ${{ steps.cfg.outputs.node }}
+
+    - name: Install project dependencies
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.needs_install == 'true'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        PRIVATE_PACKAGES_TOKEN: ${{ inputs.private_packages_token }}
+      run: '"$KIT/scripts/install-project.sh"'
+
+    - name: Build prompt and tool list
+      id: build
+      if: steps.cfg.outputs.enabled == 'true'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        ROLE: ${{ inputs.role }}
+      run: |
+        prompt_file="$RUNNER_TEMP/routine-prompt.md"
+        "$KIT/scripts/build-prompt.sh" > "$prompt_file"
+        args="$("$KIT/scripts/build-args.sh")"
+        delim="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+        {
+          echo "prompt<<$delim"; cat "$prompt_file"; echo "$delim"
+          echo "args<<$delim"; echo "$args"; echo "$delim"
+        } >> "$GITHUB_OUTPUT"
+        echo "Prompt: $(wc -c < "$prompt_file") bytes"
+        echo "Claude args: $args"
+
+    - name: Run Claude Code
+      if: steps.cfg.outputs.enabled == 'true'
+      uses: anthropics/claude-code-action@v1
+      env:
+        GH_TOKEN: ${{ inputs.gh_token }}
+      with:
+        prompt: ${{ steps.build.outputs.prompt }}
+        claude_args: ${{ steps.build.outputs.args }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        github_token: ${{ inputs.gh_token }}
+        display_report: ${{ steps.cfg.outputs.display_report }}

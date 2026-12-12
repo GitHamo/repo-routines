@@ -1,0 +1,41 @@
+role: tester-issues
+summary: Checks open backlog issues against the base branch and marks each verified or needs-info. May write throwaway tests locally; never commits.
+
+github:                     # must match the tester-issues job in run-role.yml
+  contents: read
+  issues: write
+
+runtime:
+  install: true             # needs the test suite to reproduce issues
+
+claude:
+  model: opus
+  max_turns: 120
+  allowed_tools:
+    - Read
+    - Grep
+    - Glob
+    - Edit                   # local reproduction tests only, never committed
+    - Write
+    - Bash(git log *)
+    - Bash(git show *)
+    - Bash(git diff *)
+    - Bash(git status)
+    - Bash(git stash *)
+    - Bash(git checkout -- *)
+    - Bash({{commands.test}} *)
+    - Bash({{commands.test_js}} *)
+    - Bash(gh issue list *)
+    - Bash(gh issue view *)
+    - Bash(gh issue edit *)
+    - Bash(gh issue comment *)
+    - Bash(gh pr list *)
+  disallowed_tools:
+    - Bash(git commit *)
+    - Bash(git push *)
+    - Bash(gh issue close *)
+    - Bash(gh api *)
+
+limits:
+  max_items: 5               # lowered further by config limits.items_per_run
+may_set_labels: [verified, needs_info]

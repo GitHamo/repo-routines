@@ -1,0 +1,38 @@
+role: reviewer-scan
+summary: Scans the whole codebase for problems and opens a few well-evidenced issues. Never changes code.
+
+github:                     # must match the reviewer-scan job in run-role.yml
+  contents: read
+  issues: write
+
+runtime:
+  install: true             # dependency audits need installed packages
+
+claude:
+  model: opus
+  max_turns: 80
+  allowed_tools:
+    - Read
+    - Grep
+    - Glob
+    - Bash(git log *)
+    - Bash(git show *)
+    - Bash(git ls-files *)
+    - Bash({{commands.audit}} *)
+    - Bash({{commands.static}} *)
+    - Bash(gh issue list *)
+    - Bash(gh issue view *)
+    - Bash(gh issue create *)
+    - Bash(gh search issues *)
+  disallowed_tools:
+    - Edit
+    - Write
+    - Bash(git push *)
+    - Bash(git commit *)
+    - Bash(gh issue close *)
+    - Bash(gh issue edit *)
+    - Bash(gh api *)
+
+limits:
+  max_new_issues: 3          # lowered further by config limits.reviewer_new_issues
+may_set_labels: [needs_triage, source_reviewer]

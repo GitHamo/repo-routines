@@ -1,0 +1,44 @@
+role: reviewer-prs
+summary: Reviews each open PR's diff against its target branch for correctness, security, scope and project rules, and labels the PR. Never pushes.
+
+github:                     # must match the reviewer-prs job in run-role.yml
+  contents: read
+  issues: read
+  pull-requests: write
+
+runtime:
+  install: false
+
+claude:
+  model: opus
+  max_turns: 80
+  allowed_tools:
+    - Read
+    - Grep
+    - Glob
+    - Bash(git fetch *)
+    - Bash(git diff *)
+    - Bash(git log *)
+    - Bash(git show *)
+    - Bash(gh pr list *)
+    - Bash(gh pr view *)
+    - Bash(gh pr diff *)
+    - Bash(gh pr checks *)
+    - Bash(gh pr comment *)
+    - Bash(gh pr edit *)
+    - Bash(gh pr review * --comment *)
+    - Bash(gh pr review * --request-changes *)
+    - Bash(gh issue view *)
+  disallowed_tools:
+    - Edit
+    - Write
+    - Bash(git commit *)
+    - Bash(git push *)
+    - Bash(gh pr merge *)
+    - Bash(gh pr close *)
+    - Bash(gh pr review * --approve *)
+    - Bash(gh api *)
+
+limits:
+  max_items: 5
+may_set_labels: [review_ok, review_changes]

@@ -1,0 +1,29 @@
+# Markers: never repeat work
+
+Every comment, review and issue a routine writes ends with a hidden marker on its own line:
+
+```
+<!-- routine:ROLE item:KIND#NUMBER rev:REVISION -->
+```
+
+- `ROLE`: your role name.
+- `KIND#NUMBER`: `issue#12` or `pr#34`. For a new issue opened by reviewer-scan use
+  `finding:SHORT-SLUG` instead (for example `finding:outdated-guzzle`), so the same finding is
+  recognised later even before it has a number.
+- `REVISION`: what you looked at. For a PR, the head commit SHA (first 12 characters). For an
+  issue, its `updatedAt` timestamp from `gh issue view --json updatedAt`.
+
+Before acting on an item, look for your own latest marker on it:
+- Same revision: you already handled this version. Skip it.
+- Older revision: the item changed. Handle it again and write a new marker.
+- None: handle it.
+
+reviewer-scan must search open **and closed** issues for its `finding:` slug before opening a new
+issue, and must not reopen or duplicate a finding that a human closed.
+
+Every comment also ends with the visible footer:
+
+```
+---
+_Automated by the {{repo}} **ROLE** routine_
+```

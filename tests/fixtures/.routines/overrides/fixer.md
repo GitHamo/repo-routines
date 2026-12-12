@@ -1,0 +1,1 @@
+- Fixture override: PR titles start with "Weekly fix".

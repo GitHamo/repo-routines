@@ -1,0 +1,33 @@
+# Checks the kit itself on every push and PR.
+name: Kit CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lint workflows
+        run: |
+          pip install --quiet actionlint-py
+          actionlint -color
+          mkdir -p "$RUNNER_TEMP/tpl/.github/workflows"
+          sed -e 's#__KIT_REPO__#GitHamo/repo-routines#g' -e 's#__KIT_VERSION__#v1#g' -e 's#__M__#17#g' \
+            bootstrap/templates/routines.yml > "$RUNNER_TEMP/tpl/.github/workflows/routines.yml"
+          actionlint -color "$RUNNER_TEMP/tpl/.github/workflows/routines.yml"
+
+      - name: Lint shell scripts
+        run: shellcheck -x scripts/*.sh bootstrap/*.sh
+
+      - name: Policies match job permissions
+        run: scripts/check-policies.sh
+
+      - name: Self-test prompts and tool lists
+        run: scripts/selftest.sh

@@ -1,0 +1,62 @@
+role: fixer
+summary: Takes one Todo issue (or one PR with open feedback) and delivers one focused PR. The only role that writes code.
+
+github:                     # must match the fixer job in run-role.yml
+  contents: write
+  issues: write
+  pull-requests: write
+  checks: read
+
+runtime:
+  install: true
+
+claude:
+  model: opus
+  max_turns: 150
+  allowed_tools:
+    - Read
+    - Edit
+    - Write
+    - Grep
+    - Glob
+    - Agent                                  # optional implementer sub-agent
+    - Bash(git status)
+    - Bash(git diff *)
+    - Bash(git log *)
+    - Bash(git show *)
+    - Bash(git fetch *)
+    - Bash(git switch *)
+    - Bash(git checkout *)
+    - Bash(git add *)
+    - Bash(git commit *)
+    - Bash(git push origin {{branch_prefix}}*)
+    - Bash(git push -u origin {{branch_prefix}}*)
+    - Bash({{commands.test}} *)
+    - Bash({{commands.test_js}} *)
+    - Bash({{commands.static}} *)
+    - Bash(gh issue list *)
+    - Bash(gh issue view *)
+    - Bash(gh issue edit *)
+    - Bash(gh issue comment *)
+    - Bash(gh pr list *)
+    - Bash(gh pr view *)
+    - Bash(gh pr diff *)
+    - Bash(gh pr checks *)
+    - Bash(gh pr create *)
+    - Bash(gh pr comment *)
+    - Bash(gh pr edit *)
+  disallowed_tools:
+    - Bash(git push --force *)
+    - Bash(git push -f *)
+    - Bash(git push --force-with-lease *)
+    - Bash(git push origin {{base_branch}}*)
+    - Bash(git reset --hard *)
+    - Bash(gh pr merge *)
+    - Bash(gh pr close *)
+    - Bash(gh pr review *)
+    - Bash(gh issue close *)
+    - Bash(gh api *)
+
+limits:
+  max_items: 1               # one issue or one PR per run
+may_set_labels: [in_progress, todo, human]

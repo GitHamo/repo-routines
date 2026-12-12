@@ -1,0 +1,243 @@
+# Reusable engine. A project calls this from its own .github/workflows/routines.yml:
+#
+#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v1
+#
+# Each role has its own job, because GitHub token permissions must be written
+# statically per job. Keep every job's permissions in sync with policies/<role>.yml
+# (scripts/check-policies.sh verifies this in CI).
+name: Run routine role
+
+on:
+  workflow_call:
+    inputs:
+      role:
+        description: "Role to run: reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner"
+        required: true
+        type: string
+      kit_version:
+        description: "Tag or branch of repo-routines to load roles from. Keep it equal to the @ref in `uses:`."
+        required: true
+        type: string
+      kit_repository:
+        description: "Where the kit lives"
+        required: false
+        type: string
+        default: GitHamo/repo-routines
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        description: "From `claude setup-token` (Pro/Max/Team/Enterprise subscription)"
+        required: true
+      ROUTINES_GH_TOKEN:
+        description: "Optional fine-grained PAT for this repo. Needed for the fixer so its PRs trigger CI."
+        required: false
+      PRIVATE_PACKAGES_TOKEN:
+        description: "Optional GitHub token used by Composer/npm to install private packages"
+        required: false
+      ROUTINES_READ_TOKEN:
+        description: "Optional token to read repo-routines when it is private"
+        required: false
+
+jobs:
+  check-role:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Reject unknown roles
+        env:
+          ROLE: ${{ inputs.role }}
+        run: |
+          case "$ROLE" in
+            reviewer-scan|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner) echo "Role: $ROLE" ;;
+            *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
+          esac
+
+  reviewer-scan:
+    needs: check-role
+    if: inputs.role == 'reviewer-scan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: reviewer-scan
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  tester-issues:
+    needs: check-role
+    if: inputs.role == 'tester-issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: tester-issues
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  planner:
+    needs: check-role
+    if: inputs.role == 'planner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: planner
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  fixer:
+    needs: check-role
+    if: inputs.role == 'fixer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      checks: read
+    steps:
+      # Pushes made with the built-in token do not trigger other workflows (CI),
+      # so the fixer prefers ROUTINES_GH_TOKEN when the project provides it.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: fixer
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  tester-prs:
+    needs: check-role
+    if: inputs.role == 'tester-prs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: tester-prs
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  reviewer-prs:
+    needs: check-role
+    if: inputs.role == 'reviewer-prs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: reviewer-prs
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  cleaner:
+    needs: check-role
+    if: inputs.role == 'cleaner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: cleaner
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}

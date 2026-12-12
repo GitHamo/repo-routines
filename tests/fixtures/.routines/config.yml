@@ -1,0 +1,25 @@
+# Fixture project used by scripts/selftest.sh. Looks like a small Laravel app.
+repo: example/project
+base_branch: develop
+protected_branches: [develop, master]
+
+runtime:
+  php: "8.3"
+  php_extensions: [bcmath, pdo_sqlite]
+  node: "22"
+
+commands:
+  install: composer install --no-interaction && npm ci
+  prepare: cp .env.testing .env
+  test: ./vendor/bin/phpunit -c phpunit.xml
+  test_js: npm run test:js
+  audit: composer audit
+  # static intentionally left empty: tools using it must be dropped
+
+labels:
+  verified: ready-for-agent
+  human: ready-for-human
+
+roles_enabled: [reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
+
+docs: [AGENTS.md, docs/missing.md]

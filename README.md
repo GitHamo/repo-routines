@@ -1,0 +1,110 @@
+# repo-routines
+
+Shared, versioned routines that keep a GitHub repository moving on a schedule: verify issues,
+plan work, fix one issue at a time, test and review pull requests, and clean up branches.
+
+Each project runs its **own** copy on its **own** schedule with its **own** tokens. Projects
+never share a run, and the shared instructions are never copied into a project: they are
+checked out from this repository at a pinned version when each run starts.
+
+Runs use GitHub Actions with Anthropic's official
+[`claude-code-action`](https://github.com/anthropics/claude-code-action) and a Claude
+subscription token from `claude setup-token`. Nothing is scheduled inside Claude itself.
+
+## Roles
+
+| Role | Does | GitHub access |
+|---|---|---|
+| `reviewer-scan` | Scans the codebase, opens at most a few evidenced issues | read code, write issues |
+| `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
+| `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
+| `fixer` | One Todo issue → one PR, or one PR's feedback | write code (prefix branches only), PRs, issues |
+| `tester-prs` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
+| `reviewer-prs` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
+| `cleaner` | Deletes stale `claude/` branches (report-only by default) | write code (branch deletion) |
+
+Routines never merge, approve, close, or push to the base branch. Those stay yours.
+How the roles hand work to each other is defined in [`contracts/labels.md`](contracts/labels.md).
+
+## Layout
+
+```
+.github/workflows/run-role.yml     reusable engine: one job per role, each with fixed permissions
+.github/actions/run-role/          composite action: runtime, prompt, tool list, Claude run
+.github/workflows/kit-ci.yml       lints and tests this repository
+roles/<role>.md                    what each role does (generic, {{placeholders}} for project facts)
+policies/<role>.yml                hard limits: tools, model, turns, GitHub permissions, labels
+contracts/                         shared rules: labels and ownership, markers, report format
+defaults.yml                       default project config; projects override only what differs
+scripts/                           engine scripts + check-policies.sh + selftest.sh
+bootstrap/install.sh               adds routines to a project
+bootstrap/templates/               the project's routines.yml and config.yml starting points
+tests/fixtures/                    a fake project used by selftest.sh
+```
+
+## What a project contains
+
+```
+.github/workflows/routines.yml     the schedule: cron → role → run-role.yml@v1
+.routines/config.yml               branches, runtime, commands, label names, limits
+.routines/overrides/<role>.md      optional extra rules for one role in this project
+```
+
+Plus repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (required), and optionally
+`ROUTINES_GH_TOKEN`, `PRIVATE_PACKAGES_TOKEN`, `ROUTINES_READ_TOKEN`.
+
+## How a run works
+
+1. The project's `routines.yml` fires on a cron line and maps it to a role.
+2. It calls `run-role.yml@<version>`, which runs only that role's job, with that role's GitHub permissions.
+3. The job checks out the project, then this kit at the same version into `.routines-kit/`
+   (excluded from git, so it can never be committed).
+4. `read-config.sh` merges `defaults.yml` with the project's config and stops if the role is disabled.
+5. PHP/Node are set up from the config; roles that need them get dependencies installed. The
+   private-packages token is visible only during install, never to Claude.
+6. `build-prompt.sh` assembles: run facts → policy → contracts → role → effective config →
+   project docs → project overrides. Project text adds detail; the policy says it can't loosen limits.
+7. `build-args.sh` turns the policy into `--model`, `--max-turns`, `--allowedTools`, `--disallowedTools`,
+   filling `{{commands.test}}`-style placeholders and dropping tools the project hasn't configured.
+8. `claude-code-action` runs Claude Code with that prompt and those tools, then Claude writes its report.
+
+Order of authority: **the kit's policy, then the project's facts, then the project's extra rules.**
+
+## Add routines to a project
+
+From the project's root (Git Bash on Windows), with `git`, `gh` and `yq` installed:
+
+```bash
+/path/to/repo-routines/bootstrap/install.sh v1
+```
+
+It creates `routines.yml`, `.routines/config.yml` and the labels, then prints the remaining
+steps: fill in the config, add the secrets yourself, protect your branches, and test one role
+with `gh workflow run routines.yml -f role=planner`.
+
+## Versioning
+
+Tag releases (`v1.0.0`) and move a major tag (`v1`) along with compatible releases. Projects pin
+the major tag in two places in `routines.yml` (the `uses:` ref and `kit_version`), which must match.
+Breaking changes to config keys, labels or role behaviour get a new major tag, and each project
+moves when you choose, through a normal PR.
+
+## Developing the kit
+
+```bash
+scripts/check-policies.sh   # each job's permissions == its policy's github: section
+scripts/selftest.sh         # builds every role's prompt and tool list against tests/fixtures
+```
+
+Both run in `kit-ci.yml`, together with actionlint and shellcheck. When you change a role's
+GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` together.
+
+## Limits to know
+
+- GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
+  60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
+- Pushes made with the built-in Actions token don't start other workflows, so the fixer's PRs only
+  trigger CI when the project sets `ROUTINES_GH_TOKEN`.
+- Tool rules in policies stop Claude's commands; branch rulesets on the project are what truly
+  protect the base and release branches.
+- The subscription token lasts a year and shares your plan's usage limits with your other Claude use.
