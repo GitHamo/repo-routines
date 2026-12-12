@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1
+
+- On a self-hosted runner's own login, roles start with no MCP servers and no claude.ai
+  connectors (`--strict-mcp-config`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`), so tools the machine
+  allows for interactive sessions never reach a scheduled run.
+
 ## v1.2.0
 
 - `CLAUDE_CODE_OAUTH_TOKEN` is optional. Without it, a self-hosted runner with a signed-in
