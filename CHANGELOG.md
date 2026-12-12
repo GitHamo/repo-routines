@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 (unreleased)
+
+- New project setting `runner:` to run routines on a self-hosted runner label instead of GitHub's machines.
+- `run-role.yml` takes a `runs_on` input (JSON) used by every job.
+- On self-hosted runners the composite action uses `use-php` / `use-node` instead of setup-php / setup-node.
+- Project template: the `pick` job reads `runner:` from `.routines/config.yml` and passes the runner along.
+- README: "Self-hosted runner contract".
+
 ## v1.0.0 (unreleased)
 
 - Seven roles: reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner.

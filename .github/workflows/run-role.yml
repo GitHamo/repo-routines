@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: GitHamo/repo-routines
+      runs_on:
+        description: 'Runner as JSON: "ubuntu-latest" (default) or ["self-hosted","home-cloud"]'
+        required: false
+        type: string
+        default: '"ubuntu-latest"'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         description: "From `claude setup-token` (Pro/Max/Team/Enterprise subscription)"
@@ -39,7 +44,7 @@ on:
 
 jobs:
   check-role:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     permissions: {}
     steps:
       - name: Reject unknown roles
@@ -54,7 +59,7 @@ jobs:
   reviewer-scan:
     needs: check-role
     if: inputs.role == 'reviewer-scan'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -80,7 +85,7 @@ jobs:
   tester-issues:
     needs: check-role
     if: inputs.role == 'tester-issues'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -106,7 +111,7 @@ jobs:
   planner:
     needs: check-role
     if: inputs.role == 'planner'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -133,7 +138,7 @@ jobs:
   fixer:
     needs: check-role
     if: inputs.role == 'fixer'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 90
     permissions:
       contents: write
@@ -164,7 +169,7 @@ jobs:
   tester-prs:
     needs: check-role
     if: inputs.role == 'tester-prs'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -192,7 +197,7 @@ jobs:
   reviewer-prs:
     needs: check-role
     if: inputs.role == 'reviewer-prs'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -219,7 +224,7 @@ jobs:
   cleaner:
     needs: check-role
     if: inputs.role == 'cleaner'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 20
     permissions:
       contents: write

@@ -6,6 +6,7 @@ base_branch: main
 protected_branches: [main]
 branch_prefix: claude/        # the only branches routines may push or delete
 pr_title_prefix: "Routine fix"
+runner: ""                    # "" = GitHub's own machines (ubuntu-latest); e.g. home-cloud = your self-hosted runner label
 
 runtime:
   php: ""                     # e.g. "8.3"; empty = no PHP

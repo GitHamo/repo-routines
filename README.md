@@ -60,7 +60,8 @@ Plus repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (required), and optionally
 3. The job checks out the project, then this kit at the same version into `.routines-kit/`
    (excluded from git, so it can never be committed).
 4. `read-config.sh` merges `defaults.yml` with the project's config and stops if the role is disabled.
-5. PHP/Node are set up from the config; roles that need them get dependencies installed. The
+5. PHP/Node are set up from the config (on a self-hosted runner: `use-php`/`use-node`, see below);
+   roles that need them get dependencies installed. The
    private-packages token is visible only during install, never to Claude.
 6. `build-prompt.sh` assembles: run facts → policy → contracts → role → effective config →
    project docs → project overrides. Project text adds detail; the policy says it can't loosen limits.
@@ -69,6 +70,31 @@ Plus repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (required), and optionally
 8. `claude-code-action` runs Claude Code with that prompt and those tools, then Claude writes its report.
 
 Order of authority: **the kit's policy, then the project's facts, then the project's extra rules.**
+
+## Self-hosted runner contract
+
+By default every role runs on GitHub's own machines (`ubuntu-latest`). A project can send its
+routines to its own server instead with one line in `.routines/config.yml`:
+
+```yaml
+runner: home-cloud      # the label your self-hosted runner registers with
+```
+
+The project's `routines.yml` reads that line and passes `["self-hosted","home-cloud"]` to the
+engine. A runner that accepts these jobs must provide:
+
+- **The label** named in `runner:`, registered on that repository.
+- **`use-php <version>`** on `PATH`: makes that PHP the one later steps see (by adding its
+  folder to `$GITHUB_PATH`), and fails clearly if the version isn't installed. Composer must work
+  with whichever PHP is selected.
+- **`use-node <version>`** on `PATH`: selects or checks the Node major version the same way.
+- **`git`, `gh`, `jq` and `yq` (mikefarah v4)**, which the engine scripts and roles use.
+- **Private repositories only.** On a public repo, anyone who can open a pull request could run
+  code on the runner.
+
+On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls `use-php` and
+`use-node` instead. Everything else, roles, policies and permissions, is identical.
+`agent-host` (its `actions-runner` service) is one implementation of this contract.
 
 ## Add routines to a project
 

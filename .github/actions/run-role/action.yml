@@ -38,7 +38,7 @@ runs:
       run: '"$KIT/scripts/read-config.sh"'
 
     - name: Set up PHP
-      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.php != ''
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.php != '' && runner.environment == 'github-hosted'
       uses: shivammathur/setup-php@v2
       with:
         php-version: ${{ steps.cfg.outputs.php }}
@@ -47,10 +47,26 @@ runs:
         coverage: none
 
     - name: Set up Node
-      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.node != ''
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.node != '' && runner.environment == 'github-hosted'
       uses: actions/setup-node@v5
       with:
         node-version: ${{ steps.cfg.outputs.node }}
+
+    - name: Select PHP and Node on a self-hosted runner
+      if: steps.cfg.outputs.enabled == 'true' && runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        PHP_VERSION: ${{ steps.cfg.outputs.php }}
+        NODE_VERSION: ${{ steps.cfg.outputs.node }}
+      run: |
+        need() {
+          command -v "$1" >/dev/null || {
+            echo "::error::This self-hosted runner has no '$1' command. See 'Self-hosted runner contract' in the repo-routines README."
+            exit 1
+          }
+        }
+        if [ -n "$PHP_VERSION" ]; then need use-php; use-php "$PHP_VERSION"; fi
+        if [ -n "$NODE_VERSION" ]; then need use-node; use-node "$NODE_VERSION"; fi
 
     - name: Install project dependencies
       if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.needs_install == 'true'

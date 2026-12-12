@@ -2,6 +2,7 @@
 # Full list of keys and defaults: https://github.com/__KIT_REPO__/blob/__KIT_VERSION__/defaults.yml
 
 base_branch: main
+runner: ""                # "" = GitHub's machines; home-cloud = your agent-host runner (private repos only)
 protected_branches: [main]
 
 runtime:

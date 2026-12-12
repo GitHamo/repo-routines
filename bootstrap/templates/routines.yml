@@ -35,10 +35,17 @@ permissions:
 jobs:
   pick:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       role: ${{ steps.pick.outputs.role }}
+      runs_on: ${{ steps.pick.outputs.runs_on }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: pick
         env:
           CHOSEN: ${{ inputs.role }}
@@ -49,6 +56,16 @@ jobs:
           [ -n "$role" ] || { echo "::error::No role for schedule '$CRON'"; exit 1; }
           echo "role=$role" >> "$GITHUB_OUTPUT"
 
+          # runner: in .routines/config.yml picks the machine ("" = GitHub's own).
+          label="$(yq -r '.runner // ""' .routines/config.yml)"
+          if [ -n "$label" ]; then
+            runs_on="$(jq -cn --arg l "$label" '["self-hosted", $l]')"
+          else
+            runs_on='"ubuntu-latest"'
+          fi
+          echo "runs_on=$runs_on" >> "$GITHUB_OUTPUT"
+          echo "Role: $role  Runner: $runs_on"
+
   routine:
     needs: pick
     concurrency:
@@ -57,6 +74,7 @@ jobs:
     uses: __KIT_REPO__/.github/workflows/run-role.yml@__KIT_VERSION__
     with:
       role: ${{ needs.pick.outputs.role }}
+      runs_on: ${{ needs.pick.outputs.runs_on }}
       kit_version: __KIT_VERSION__
       kit_repository: __KIT_REPO__
     secrets:
