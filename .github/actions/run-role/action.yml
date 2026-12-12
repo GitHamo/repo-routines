@@ -35,7 +35,7 @@ runs:
       env:
         KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
         ROLE: ${{ inputs.role }}
-      run: '"$KIT/scripts/read-config.sh"'
+      run: bash "$KIT/scripts/read-config.sh"
 
     - name: Set up PHP
       if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.php != '' && runner.environment == 'github-hosted'
@@ -74,7 +74,7 @@ runs:
       env:
         KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
         PRIVATE_PACKAGES_TOKEN: ${{ inputs.private_packages_token }}
-      run: '"$KIT/scripts/install-project.sh"'
+      run: bash "$KIT/scripts/install-project.sh"
 
     - name: Build prompt and tool list
       id: build
@@ -85,8 +85,8 @@ runs:
         ROLE: ${{ inputs.role }}
       run: |
         prompt_file="$RUNNER_TEMP/routine-prompt.md"
-        "$KIT/scripts/build-prompt.sh" > "$prompt_file"
-        args="$("$KIT/scripts/build-args.sh")"
+        bash "$KIT/scripts/build-prompt.sh" > "$prompt_file"
+        args="$(bash "$KIT/scripts/build-args.sh")"
         delim="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
         {
           echo "prompt<<$delim"; cat "$prompt_file"; echo "$delim"

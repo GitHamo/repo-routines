@@ -20,7 +20,7 @@ for policy in "$KIT"/policies/*.yml; do
   echo "== $ROLE"
   unset ROUTINES_CONFIG
   : > "$work/out" ; : > "$work/env"
-  GITHUB_OUTPUT="$work/out" GITHUB_ENV="$work/env" "$KIT/scripts/read-config.sh" > /dev/null
+  GITHUB_OUTPUT="$work/out" GITHUB_ENV="$work/env" bash "$KIT/scripts/read-config.sh" > /dev/null
   ROUTINES_CONFIG="$(sed -n 's/^ROUTINES_CONFIG=//p' "$work/env")"
   export ROUTINES_CONFIG
   enabled="$(sed -n 's/^enabled=//p' "$work/out")"
@@ -33,8 +33,8 @@ for policy in "$KIT"/policies/*.yml; do
   check "php output" 'grep -qx "php=8.3" "$work/out"'
   check "extensions joined" 'grep -qx "php_extensions=bcmath, pdo_sqlite" "$work/out"'
 
-  prompt="$("$KIT/scripts/build-prompt.sh")"
-  args="$("$KIT/scripts/build-args.sh" 2>"$work/notices")"
+  prompt="$(bash "$KIT/scripts/build-prompt.sh")"
+  args="$(bash "$KIT/scripts/build-args.sh" 2>"$work/notices")"
 
   check "prompt names role and repo" 'grep -q "^# Routine run: $ROLE for example/project" <<<"$prompt"'
   check "prompt includes role file" 'grep -qF "$(head -1 "$KIT/roles/$ROLE.md")" <<<"$prompt"'

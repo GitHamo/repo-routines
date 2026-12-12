@@ -27,7 +27,7 @@ jobs:
         run: shellcheck -x scripts/*.sh bootstrap/*.sh
 
       - name: Policies match job permissions
-        run: scripts/check-policies.sh
+        run: bash scripts/check-policies.sh
 
       - name: Self-test prompts and tool lists
-        run: scripts/selftest.sh
+        run: bash scripts/selftest.sh
