@@ -6,8 +6,11 @@ inputs:
     description: Role name, matching roles/<role>.md and policies/<role>.yml
     required: true
   claude_code_oauth_token:
-    description: Subscription token from `claude setup-token`
-    required: true
+    description: >-
+      Subscription token from `claude setup-token`. Leave empty on a self-hosted runner where
+      `claude` is already signed in; the role then runs with that login.
+    required: false
+    default: ""
   gh_token:
     description: Token used by git and the gh CLI during the run
     required: true
@@ -86,7 +89,7 @@ runs:
       run: |
         prompt_file="$RUNNER_TEMP/routine-prompt.md"
         bash "$KIT/scripts/build-prompt.sh" > "$prompt_file"
-        args="$(bash "$KIT/scripts/build-args.sh")"
+        args="$(ARGS_FILE="$RUNNER_TEMP/routine-args" bash "$KIT/scripts/build-args.sh")"
         delim="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
         {
           echo "prompt<<$delim"; cat "$prompt_file"; echo "$delim"
@@ -96,7 +99,7 @@ runs:
         echo "Claude args: $args"
 
     - name: Run Claude Code
-      if: steps.cfg.outputs.enabled == 'true'
+      if: steps.cfg.outputs.enabled == 'true' && inputs.claude_code_oauth_token != ''
       uses: anthropics/claude-code-action@v1
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -106,3 +109,18 @@ runs:
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         github_token: ${{ inputs.gh_token }}
         display_report: ${{ steps.cfg.outputs.display_report }}
+
+    - name: Run Claude Code with this runner's own login
+      if: steps.cfg.outputs.enabled == 'true' && inputs.claude_code_oauth_token == ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.gh_token }}
+        RUNNER_KIND: ${{ runner.environment }}
+      run: |
+        if [ "$RUNNER_KIND" != "self-hosted" ] || ! command -v claude >/dev/null; then
+          echo "::error::No CLAUDE_CODE_OAUTH_TOKEN secret, and this runner has no signed-in 'claude' command. Add the secret, or use a self-hosted runner where claude is signed in."
+          exit 1
+        fi
+        mapfile -d '' -t args < "$RUNNER_TEMP/routine-args"
+        # Prompt on stdin: it can be larger than one command-line argument may be.
+        claude -p --output-format text "${args[@]}" < "$RUNNER_TEMP/routine-prompt.md"

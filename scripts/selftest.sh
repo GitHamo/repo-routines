@@ -34,7 +34,8 @@ for policy in "$KIT"/policies/*.yml; do
   check "extensions joined" 'grep -qx "php_extensions=bcmath, pdo_sqlite" "$work/out"'
 
   prompt="$(bash "$KIT/scripts/build-prompt.sh")"
-  args="$(bash "$KIT/scripts/build-args.sh" 2>"$work/notices")"
+  args="$(ARGS_FILE="$work/argv" bash "$KIT/scripts/build-args.sh" 2>"$work/notices")"
+  mapfile -d '' -t argv < "$work/argv"
 
   check "prompt names role and repo" 'grep -q "^# Routine run: $ROLE for example/project" <<<"$prompt"'
   check "prompt includes role file" 'grep -qF "$(head -1 "$KIT/roles/$ROLE.md")" <<<"$prompt"'
@@ -45,9 +46,12 @@ for policy in "$KIT"/policies/*.yml; do
   check "no raw placeholders in prompt" '! grep -qE "\{\{[a-z_.]+\}\}" <<<"$prompt"'
   check "no raw placeholders in args" '! grep -qE "\{\{" <<<"$args"'
   check "args have model and turns" 'grep -qE "^--model \"[a-z]+\" --max-turns [0-9]+" <<<"$args"'
+  check "argv file starts with model" '[ "${argv[0]}" = --model ] && [ "${argv[2]}" = --max-turns ]'
+  check "argv file matches text args" '[ "$(printf "\"%s\" " "${argv[@]:5}" | grep -o "\"Bash" | wc -l)" = "$(grep -o "\"Bash" <<<"$args" | wc -l)" ]'
 
   if [ "$ROLE" = fixer ]; then
     check "fixer override included" 'grep -q "Fixture override" <<<"$prompt"'
+    check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push origin claude/\*)"'
     check "fixer push limited to prefix" 'grep -qF "\"Bash(git push origin claude/*)\"" <<<"$args"'
     check "fixer test command filled" 'grep -qF "Bash(./vendor/bin/phpunit -c phpunit.xml *)" <<<"$args"'
     check "fixer base branch push denied" 'grep -qF "\"Bash(git push origin develop*)\"" <<<"$args"'

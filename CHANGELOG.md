@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0
+
+- `CLAUDE_CODE_OAUTH_TOKEN` is optional. Without it, a self-hosted runner with a signed-in
+  `claude` runs the role with `claude -p` and its own login.
+- The commit identity is set per job through environment variables, no longer with
+  `git config --global`, so a runner that shares its home with a person leaves their git setup alone.
+
 ## v1.1.0 (unreleased)
 
 - New project setting `runner:` to run routines on a self-hosted runner label instead of GitHub's machines.

@@ -50,7 +50,8 @@ tests/fixtures/                    a fake project used by selftest.sh
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```
 
-Plus repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (required), and optionally
+Plus repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (required on GitHub's machines; not needed on a
+self-hosted runner where `claude` is signed in), and optionally
 `ROUTINES_GH_TOKEN`, `PRIVATE_PACKAGES_TOKEN`, `ROUTINES_READ_TOKEN`.
 
 ## How a run works
@@ -91,6 +92,9 @@ engine. A runner that accepts these jobs must provide:
 - **`git`, `gh`, `jq` and `yq` (mikefarah v4)**, which the engine scripts and roles use.
 - **Private repositories only.** On a public repo, anyone who can open a pull request could run
   code on the runner.
+- **Optionally, a signed-in `claude` command.** If the project sets no `CLAUDE_CODE_OAUTH_TOKEN`
+  secret, the engine runs `claude -p` on the runner with that machine's own Claude login instead
+  of `claude-code-action`. The machine's managed Claude Code settings then also apply to routines.
 
 On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls `use-php` and
 `use-node` instead. Everything else, roles, policies and permissions, is identical.

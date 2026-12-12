@@ -32,9 +32,17 @@ if [ "$enabled" != "true" ]; then
   exit 0
 fi
 
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
-  git config --global user.name "$(yq -r '.git.user_name' "$cfg")"
-  git config --global user.email "$(yq -r '.git.user_email' "$cfg")"
+# Commit identity for this job only (environment, not --global): a self-hosted runner may share
+# its home folder with a person's own Claude Code and git setup.
+if [ -n "${GITHUB_ENV:-}" ]; then
+  git_name="$(yq -r '.git.user_name' "$cfg" | tr -d '\r\n')"
+  git_email="$(yq -r '.git.user_email' "$cfg" | tr -d '\r\n')"
+  {
+    echo "GIT_AUTHOR_NAME=$git_name"
+    echo "GIT_COMMITTER_NAME=$git_name"
+    echo "GIT_AUTHOR_EMAIL=$git_email"
+    echo "GIT_COMMITTER_EMAIL=$git_email"
+  } >> "$GITHUB_ENV"
 fi
 
 echo "Role '$ROLE' enabled for $(yq -r '.repo' "$cfg") (base branch $(yq -r '.base_branch' "$cfg"))"

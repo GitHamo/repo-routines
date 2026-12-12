@@ -30,8 +30,8 @@ on:
         default: '"ubuntu-latest"'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
-        description: "From `claude setup-token` (Pro/Max/Team/Enterprise subscription)"
-        required: true
+        description: "From `claude setup-token`. Not needed on a self-hosted runner where claude is signed in."
+        required: false
       ROUTINES_GH_TOKEN:
         description: "Optional fine-grained PAT for this repo. Needed for the fixer so its PRs trigger CI."
         required: false
