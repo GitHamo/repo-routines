@@ -37,7 +37,7 @@ labels:                       # role vocabulary -> label names in this repo
   test_failed: "test:failed"
   review_ok: "review:ok"
   review_changes: "review:changes"
-  source_reviewer: "source:reviewer"
+  source_auditor: "source:auditor"
 
 limits:                       # a project may lower these; roles never exceed policy limits
   items_per_run: 5
@@ -45,7 +45,7 @@ limits:                       # a project may lower these; roles never exceed po
   reviewer_new_issues: 3
   stale_branch_days: 14
 
-roles_enabled: [reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
+roles_enabled: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.

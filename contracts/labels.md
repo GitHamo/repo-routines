@@ -14,7 +14,7 @@ rename a label that your role does not own. Names below are this repository's ac
 
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
-| `{{labels.needs_triage}}` | Opened by a routine, not yet looked at by tester-issues | reviewer-scan | tester-issues |
+| `{{labels.needs_triage}}` | Opened by a routine, not yet looked at by tester-issues | auditor | tester-issues |
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | tester-issues | tester-issues, when the issue was updated and now verifies |
 | `{{labels.verified}}` | Reproduced or confirmed on the base branch, clear and focused | tester-issues | tester-issues, if it stops reproducing |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate | planner | planner |
@@ -22,7 +22,7 @@ rename a label that your role does not own. Names below are this repository's ac
 | `{{labels.human}}` | Needs a product/design decision or is too big for one PR | planner, tester-issues, fixer | a human |
 | `{{labels.todo}}` | Ready for the fixer; planner keeps at most `limits.todo_wip` of these | planner; fixer when it releases a claim | fixer, when it adds in-progress |
 | `{{labels.in_progress}}` | Claimed by a fixer run; a PR exists or is being made | fixer | fixer (stale claim with no branch/PR after 2 days) |
-| `{{labels.source_reviewer}}` | Opened by reviewer-scan | reviewer-scan | never |
+| `{{labels.source_auditor}}` | Opened by auditor | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |
 
 ## Pull request flow

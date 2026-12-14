@@ -20,6 +20,6 @@ labels:
   verified: ready-for-agent
   human: ready-for-human
 
-roles_enabled: [reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
+roles_enabled: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
 
 docs: [AGENTS.md, docs/missing.md]

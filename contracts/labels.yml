@@ -15,4 +15,4 @@ test_passed:    { color: "0e8a16", description: "tester-prs: resolves the issue,
 test_failed:    { color: "d93f0b", description: "tester-prs: does not resolve the issue or breaks tests" }
 review_ok:      { color: "0e8a16", description: "reviewer-prs: no blocking findings" }
 review_changes: { color: "d93f0b", description: "reviewer-prs: changes requested" }
-source_reviewer: { color: "c5def5", description: "Opened by reviewer-scan" }
+source_auditor: { color: "c5def5", description: "Opened by auditor" }

@@ -15,7 +15,7 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 
 | Role | Does | GitHub access |
 |---|---|---|
-| `reviewer-scan` | Scans the codebase, opens at most a few evidenced issues | read code, write issues |
+| `auditor` | Scans the codebase, opens at most a few evidenced issues | read code, write issues |
 | `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
 | `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
 | `fixer` | One Todo issue → one PR, or one PR's feedback | write code (prefix branches only), PRs, issues |
@@ -45,7 +45,7 @@ tests/fixtures/                    a fake project used by selftest.sh
 ## What a project contains
 
 ```
-.github/workflows/routines.yml     the schedule: cron → role → run-role.yml@v1
+.github/workflows/routines.yml     manual "Run workflow" with a role → run-role.yml@v2 (the schedule lives in agent-host)
 .routines/config.yml               branches, runtime, commands, label names, limits
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```
@@ -56,7 +56,7 @@ self-hosted runner where `claude` is signed in), and optionally
 
 ## How a run works
 
-1. The project's `routines.yml` fires on a cron line and maps it to a role.
+1. agent-host starts the project's `routines.yml` at a slot time, passing the role.
 2. It calls `run-role.yml@<version>`, which runs only that role's job, with that role's GitHub permissions.
 3. The job checks out the project, then this kit at the same version into `.routines-kit/`
    (excluded from git, so it can never be committed).

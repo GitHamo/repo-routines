@@ -1,7 +1,7 @@
-role: reviewer-scan
+role: auditor
 summary: Scans the whole codebase for problems and opens a few well-evidenced issues. Never changes code.
 
-github:                     # must match the reviewer-scan job in run-role.yml
+github:                     # must match the auditor job in run-role.yml
   contents: read
   issues: write
 
@@ -35,4 +35,4 @@ claude:
 
 limits:
   max_new_issues: 3          # lowered further by config limits.reviewer_new_issues
-may_set_labels: [needs_triage, source_reviewer]
+may_set_labels: [needs_triage, source_auditor]

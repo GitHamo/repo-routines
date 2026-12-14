@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.0.0
+
+Breaking: projects must move `uses:` and `kit_version` from `v1` to `v2`.
+
+- `reviewer-scan` is now `auditor` (it scans the whole codebase and opens issues; it reviews no
+  change). Its label `source:reviewer` is now `source:auditor`. Issues and markers from before the
+  rename (`source:reviewer`, `routine:reviewer-scan`) still count as the auditor's own.
+- Projects no longer use GitHub's `schedule:`. The bootstrap template has only `workflow_dispatch`
+  with a `role` input; agent-host starts each role at its time.
+- In a project: rename `reviewer-scan` to `auditor` in `roles_enabled`, in `models:` and in any
+  `.routines/overrides/` file, then run the labels workflow once to create `source:auditor`.
+
 ## v1.2.1
 
 - On a self-hosted runner's own login, roles start with no MCP servers and no claude.ai

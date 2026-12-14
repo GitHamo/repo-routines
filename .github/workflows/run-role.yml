@@ -1,6 +1,6 @@
 # Reusable engine. A project calls this from its own .github/workflows/routines.yml:
 #
-#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v1
+#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v2
 #
 # Each role has its own job, because GitHub token permissions must be written
 # statically per job. Keep every job's permissions in sync with policies/<role>.yml
@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: reviewer-scan, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner"
+        description: "Role to run: auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner"
         required: true
         type: string
       kit_version:
@@ -52,13 +52,13 @@ jobs:
           ROLE: ${{ inputs.role }}
         run: |
           case "$ROLE" in
-            reviewer-scan|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner) echo "Role: $ROLE" ;;
+            auditor|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner) echo "Role: $ROLE" ;;
             *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
           esac
 
-  reviewer-scan:
+  auditor:
     needs: check-role
-    if: inputs.role == 'reviewer-scan'
+    if: inputs.role == 'auditor'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 45
     permissions:
@@ -77,7 +77,7 @@ jobs:
           persist-credentials: false
       - uses: ./.routines-kit/.github/actions/run-role
         with:
-          role: reviewer-scan
+          role: auditor
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
