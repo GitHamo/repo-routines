@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.1
+
+- tester-issues now tries to run every issue first, not only bugs: a failing test for a bug, a test
+  that shows missing behaviour for a feature request. Frontend issues are rendered with the
+  project's own JS test setup or a browser; if the project has none, the comment says so.
+  Reading the code is the stated fallback.
+
 ## v2.1.0
 
 - tester-issues now starts every comment with an `Evidence:` line (reproduced / code reading only
