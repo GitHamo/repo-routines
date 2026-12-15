@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.0
+
+- tester-issues now starts every comment with an `Evidence:` line (reproduced / code reading only
+  / not run). A bug can only be `verified` after it was run and failed; reading the code counts
+  only for missing behaviour and refactors. A bug that cannot be run here (for example it needs a
+  browser) gets `needs-info` instead of `verified`.
+
 ## v2.0.0
 
 Breaking: projects must move `uses:` and `kit_version` from `v1` to `v2`.

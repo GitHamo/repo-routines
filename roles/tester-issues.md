@@ -14,22 +14,30 @@ Oldest first, at most `limits.items_per_run` (and never more than the policy lim
 
 ## For each issue
 1. Read it fully, including comments. Find the code it is about on `{{base_branch}}`.
-2. Try to confirm it:
-   - Bug: reproduce it. Prefer writing a small failing test locally and running `{{commands.test}}`
-     (or `{{commands.test_js}}`) on just that test. Never commit or push it; discard it with
-     `git checkout -- .` / `git stash` before the next issue.
-   - Missing behaviour or refactor: confirm the current code really lacks it and the request is specific.
+2. Try to confirm it, and keep track of how you did:
+   - Bug: reproduce it by actually running something. Prefer writing a small failing test locally
+     and running `{{commands.test}}` (or `{{commands.test_js}}`) on just that test. Never commit or
+     push it; discard it with `git checkout -- .` / `git stash` before the next issue. Reading the
+     code is not a reproduction. If it cannot be run here (for example it needs a real browser,
+     layout or CSS), say so; do not mark it verified.
+   - Missing behaviour or refactor: confirm the current code really lacks it and the request is
+     specific. Reading the code is enough here.
 3. Decide:
    - **Verified**: reproduced or confirmed, clear expected result, one focused change.
      Add `{{labels.verified}}`, remove `{{labels.needs_triage}}` and `{{labels.needs_info}}`.
      Comment with how you confirmed it (the test you used, inline, if any) and the files involved.
-   - **Needs info**: cannot reproduce, vague, or expected result unclear. Add `{{labels.needs_info}}`,
+     A bug is verified only if you ran it and saw it fail.
+   - **Needs info**: cannot reproduce, could not be run here, vague, or expected result unclear. Add `{{labels.needs_info}}`,
      remove `{{labels.needs_triage}}`. Comment with exactly what is missing and what you tried.
    - **Needs a human**: it asks for a product or design decision, or is clearly several changes.
      Add `{{labels.human}}` and comment why. Do not split or rewrite it.
    - Possibly already fixed or a duplicate: say so in a comment with evidence and use `{{labels.needs_info}}`.
      Never close it yourself.
-4. End every comment with your marker (`rev:` = the issue's updatedAt) and the footer.
+4. Start every comment with one evidence line, so a reader can tell a run from a reading:
+   - `Evidence: reproduced. Ran <command>; <what failed>.`
+   - `Evidence: code reading only (missing behaviour).`
+   - `Evidence: not run. <why it cannot be run here>.` (never with a `verified` verdict on a bug)
+5. End every comment with your marker (`rev:` = the issue's updatedAt) and the footer.
 
 ## Never
 Commit, push, close issues, change titles or bodies, or add labels you do not own.
