@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.2
+
+- tester-issues must run every issue, and read the code too: a run that shows the issue occurs
+  (failing test, missing behaviour, outdated report) plus reading for the files and cause.
+  Reading alone never verifies an issue, whatever its kind. If it cannot be run here, the issue
+  stays `needs-info` and the comment says what is missing. Evidence lines are now just `ran` or
+  `not run`.
+
 ## v2.1.1
 
 - tester-issues now tries to run every issue first, not only bugs: a failing test for a bug, a test
