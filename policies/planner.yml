@@ -10,7 +10,7 @@ runtime:
   install: false
 
 claude:
-  model: sonnet
+  model: haiku
   max_turns: 40
   allowed_tools:
     - Read

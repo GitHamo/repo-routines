@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.0
+
+- Models per role, chosen for the work and to save usage. Opus only where judgment on code
+  matters most; Haiku for light, reversible work.
+  - opus: reviewer-prs, fixer (off by default)
+  - sonnet: auditor, tester-issues, tester-prs (were opus)
+  - haiku: planner, cleaner (were sonnet)
+- A project can still override any role with `models:` in `.routines/config.yml`.
+
 ## v2.1.2
 
 - tester-issues must run every issue, and read the code too: a run that shows the issue occurs

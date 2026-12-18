@@ -9,7 +9,7 @@ runtime:
   install: true             # dependency audits need installed packages
 
 claude:
-  model: opus
+  model: sonnet
   max_turns: 80
   allowed_tools:
     - Read

@@ -50,7 +50,8 @@ roles_enabled: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
 
-models: {}                    # optional per-role model override, e.g. { planner: sonnet }
+models: {}                    # optional per-role override of the policy's model (haiku, sonnet, opus),
+                              # e.g. { planner: sonnet }
 
 git:
   user_name: "routines-bot"
