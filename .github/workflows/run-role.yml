@@ -11,13 +11,14 @@ on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner"
+        description: "Role to run: auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner, or labels (create the routine labels)"
         required: true
         type: string
       kit_version:
-        description: "Tag or branch of repo-routines to load roles from. Keep it equal to the @ref in `uses:`."
-        required: true
+        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v2."
+        required: false
         type: string
+        default: v2
       kit_repository:
         description: "Where the kit lives"
         required: false
@@ -52,7 +53,7 @@ jobs:
           ROLE: ${{ inputs.role }}
         run: |
           case "$ROLE" in
-            auditor|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner) echo "Role: $ROLE" ;;
+            auditor|triager|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner|labels) echo "Role: $ROLE" ;;
             *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
           esac
 
@@ -81,6 +82,60 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  triager:
+    needs: check-role
+    if: inputs.role == 'triager'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: triager
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  labels:
+    needs: check-role
+    if: inputs.role == 'labels'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Create missing labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/sync-labels.sh"
 
   tester-issues:
     needs: check-role

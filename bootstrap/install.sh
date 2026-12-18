@@ -42,18 +42,9 @@ write_once "$KIT/bootstrap/templates/config.yml" ".routines/config.yml"
 mkdir -p .routines/overrides
 [ -e .routines/overrides/.gitkeep ] || : > .routines/overrides/.gitkeep
 
-echo "Creating labels (existing ones are updated, never deleted)"
-merged="$(mktemp)"
-# shellcheck disable=SC2016
-yq eval-all '. as $item ireduce ({}; . * $item)' "$KIT/defaults.yml" .routines/config.yml > "$merged"
-while IFS= read -r key; do
-  name="$(KEY="$key" yq -r '.labels[strenv(KEY)]' "$merged")"
-  color="$(KEY="$key" yq -r '.[strenv(KEY)].color' "$KIT/contracts/labels.yml")"
-  desc="$(KEY="$key" yq -r '.[strenv(KEY)].description' "$KIT/contracts/labels.yml")"
-  gh label create "$name" --color "$color" --description "$desc" --force >/dev/null
-  echo "  label  $name"
-done < <(yq -r 'keys | .[]' "$KIT/contracts/labels.yml")
-rm -f "$merged"
+echo "Creating labels (existing ones are kept, never deleted)"
+export KIT
+bash "$KIT/scripts/sync-labels.sh"
 
 cat <<EOF
 

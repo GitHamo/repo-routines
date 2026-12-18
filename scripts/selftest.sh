@@ -46,6 +46,9 @@ for policy in "$KIT"/policies/*.yml; do
   check "no raw placeholders in prompt" '! grep -qE "\{\{[a-z_.]+\}\}" <<<"$prompt"'
   check "no raw placeholders in args" '! grep -qE "\{\{" <<<"$args"'
   check "args have model and turns" 'grep -qE "^--model \"[a-z]+\" --max-turns [0-9]+" <<<"$args"'
+  want_model="$(ROLE="$ROLE" yq -r '.models[strenv(ROLE)]' "$KIT/defaults.yml")"
+  [ "$ROLE" = planner ] && want_model=sonnet
+  check "model from table (or project override)" 'grep -qF -- "--model \"$want_model\"" <<<"$args"'
   check "argv file starts with model" '[ "${argv[0]}" = --model ] && [ "${argv[2]}" = --max-turns ]'
   check "argv file matches text args" '[ "$(printf "\"%s\" " "${argv[@]:5}" | grep -o "\"Bash" | wc -l)" = "$(grep -o "\"Bash" <<<"$args" | wc -l)" ]'
 

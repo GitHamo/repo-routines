@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.3.0
+
+- New role **triager** (Haiku): sorts issues nobody has sorted yet before they are tested. Marks
+  duplicates (`duplicate`, never closes), adds one type label (`type:bug`, `type:feature`,
+  `type:chore`), or asks for your decision when unsure. tester-issues now takes only sorted
+  issues (`triage.gate: true`) and skips duplicates. Add `triager` to `roles_enabled`.
+- auditor: no small fixed cap any more. It opens issues while fewer than `limits.untriaged_max`
+  (10) `needs-triage` issues are open, at most `limits.auditor_new_issues` (10) per run.
+  `limits.reviewer_new_issues` is gone; remove it from project configs.
+- Models now live in one table, `models:` in defaults.yml (policies keep tools and turn limits).
+  fixer moves to Sonnet; reviewer-prs stays the only Opus role.
+- The kit's default name for the `human` label is now `needs-decision` (was `needs-human`);
+  label sync renames the old label in place. Projects that set their own name keep it.
+- Label sync is a role: `role: labels` in run-role.yml. Projects no longer need a separate
+  `routines-labels.yml`; the project's `routines.yml` runs it when `.routines/config.yml` changes.
+- `kit_version` is optional (default `v2`), so a project names the kit version only in `uses:`.
+- The project template takes the role as free text, so new roles need no project change.
+- Backward compatible: project workflows from v2.0 keep working until they are updated.
+
 ## v2.2.0
 
 - Models per role, chosen for the work and to save usage. Opus only where judgment on code

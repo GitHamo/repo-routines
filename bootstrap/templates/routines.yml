@@ -7,9 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       role:
-        description: Role to run now
-        type: choice
-        options: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
+        description: "Role to run now (auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner, labels)"
+        type: string
+        required: true
+  push:                          # creates any missing labels when the routines config changes
+    paths: [.routines/config.yml]  # (only on the base branch; checked below)
 
 # The most any role may get; each role's job in the kit narrows this down.
 permissions:
@@ -35,8 +37,18 @@ jobs:
       - id: pick
         env:
           CHOSEN: ${{ inputs.role }}
+          EVENT: ${{ github.event_name }}
         run: |
           role="$CHOSEN"
+          if [ "$EVENT" = push ]; then
+            base="$(yq -r '.base_branch // "main"' .routines/config.yml)"
+            if [ "$GITHUB_REF_NAME" != "$base" ]; then
+              echo "Config changed on $GITHUB_REF_NAME, not $base: nothing to do."
+              echo "role=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            role=labels
+          fi
           [ -n "$role" ] || { echo "::error::No role given"; exit 1; }
           echo "role=$role" >> "$GITHUB_OUTPUT"
 
@@ -52,6 +64,7 @@ jobs:
 
   routine:
     needs: pick
+    if: needs.pick.outputs.role != ''
     concurrency:
       group: routines-${{ github.repository }}   # one routine at a time per repo
       cancel-in-progress: false
@@ -59,7 +72,6 @@ jobs:
     with:
       role: ${{ needs.pick.outputs.role }}
       runs_on: ${{ needs.pick.outputs.runs_on }}
-      kit_version: __KIT_VERSION__
       kit_repository: __KIT_REPO__
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

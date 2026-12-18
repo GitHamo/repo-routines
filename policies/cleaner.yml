@@ -9,7 +9,6 @@ runtime:
   install: false
 
 claude:
-  model: haiku
   max_turns: 30
   allowed_tools:
     - Bash(git fetch *)

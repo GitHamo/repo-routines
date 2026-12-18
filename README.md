@@ -15,7 +15,8 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 
 | Role | Does | GitHub access |
 |---|---|---|
-| `auditor` | Scans the codebase, opens at most a few evidenced issues | read code, write issues |
+| `auditor` | Scans the codebase, opens evidenced issues while fewer than `limits.untriaged_max` wait for testing | read code, write issues |
+| `triager` | Sorts new issues: type label, `duplicate`, or asks for your decision | read code, write issues |
 | `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
 | `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
 | `fixer` | One Todo issue → one PR, or one PR's feedback | write code (prefix branches only), PRs, issues |
@@ -33,9 +34,9 @@ How the roles hand work to each other is defined in [`contracts/labels.md`](cont
 .github/actions/run-role/          composite action: runtime, prompt, tool list, Claude run
 .github/workflows/kit-ci.yml       lints and tests this repository
 roles/<role>.md                    what each role does (generic, {{placeholders}} for project facts)
-policies/<role>.yml                hard limits: tools, model, turns, GitHub permissions, labels
+policies/<role>.yml                hard limits: tools, turns, GitHub permissions, labels
 contracts/                         shared rules: labels and ownership, markers, report format
-defaults.yml                       default project config; projects override only what differs
+defaults.yml                       default project config (incl. the models table); projects override only what differs
 scripts/                           engine scripts + check-policies.sh + selftest.sh
 bootstrap/install.sh               adds routines to a project
 bootstrap/templates/               the project's routines.yml and config.yml starting points
@@ -45,7 +46,7 @@ tests/fixtures/                    a fake project used by selftest.sh
 ## What a project contains
 
 ```
-.github/workflows/routines.yml     manual "Run workflow" with a role → run-role.yml@v2 (the schedule lives in agent-host)
+.github/workflows/routines.yml     the only workflow: runs a role (by hand or from agent-host), and syncs labels when the config changes
 .routines/config.yml               branches, runtime, commands, label names, limits
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```
@@ -66,7 +67,7 @@ self-hosted runner where `claude` is signed in), and optionally
    private-packages token is visible only during install, never to Claude.
 6. `build-prompt.sh` assembles: run facts → policy → contracts → role → effective config →
    project docs → project overrides. Project text adds detail; the policy says it can't loosen limits.
-7. `build-args.sh` turns the policy into `--model`, `--max-turns`, `--allowedTools`, `--disallowedTools`,
+7. `build-args.sh` takes the model from the config's `models:` table and turns the policy into `--model`, `--max-turns`, `--allowedTools`, `--disallowedTools`,
    filling `{{commands.test}}`-style placeholders and dropping tools the project hasn't configured.
 8. `claude-code-action` runs Claude Code with that prompt and those tools, then Claude writes its report.
 

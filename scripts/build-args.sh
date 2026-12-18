@@ -8,8 +8,12 @@ source "$KIT/scripts/lib.sh"
 
 policy="$KIT/policies/$ROLE.yml"
 
+# Model comes from the models table in defaults.yml (a project may override one role).
 model="$(ROLE="$ROLE" yq -r '.models[strenv(ROLE)] // ""' "$(routines_config)")"
-[ -n "$model" ] || model="$(yq -r '.claude.model' "$policy")"
+case "$model" in
+  haiku|sonnet|opus) ;;
+  *) echo "::error::No valid model for role '$ROLE' (got '$model'; use haiku, sonnet or opus)" >&2; exit 1 ;;
+esac
 turns="$(yq -r '.claude.max_turns' "$policy")"
 
 # ARGS_FILE (optional): also write the arguments there, NUL-separated, for running the CLI directly.

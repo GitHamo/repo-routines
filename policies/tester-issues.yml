@@ -9,7 +9,6 @@ runtime:
   install: true             # needs the test suite to reproduce issues
 
 claude:
-  model: sonnet
   max_turns: 120
   allowed_tools:
     - Read

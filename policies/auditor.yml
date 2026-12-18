@@ -9,7 +9,6 @@ runtime:
   install: true             # dependency audits need installed packages
 
 claude:
-  model: sonnet
   max_turns: 80
   allowed_tools:
     - Read
@@ -34,5 +33,5 @@ claude:
     - Bash(gh api *)
 
 limits:
-  max_new_issues: 3          # lowered further by config limits.reviewer_new_issues
+  max_new_issues: 10         # lowered further by config limits.auditor_new_issues and untriaged_max
 may_set_labels: [needs_triage, source_auditor]

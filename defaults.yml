@@ -28,7 +28,7 @@ labels:                       # role vocabulary -> label names in this repo
   todo: todo
   in_progress: in-progress
   blocked: blocked
-  human: needs-human
+  human: needs-decision       # waits for your decision (was needs-human)
   wontfix: wontfix
   size_s: "size:S"
   size_m: "size:M"
@@ -38,20 +38,38 @@ labels:                       # role vocabulary -> label names in this repo
   review_ok: "review:ok"
   review_changes: "review:changes"
   source_auditor: "source:auditor"
+  duplicate: duplicate
+  type_bug: "type:bug"
+  type_feature: "type:feature"
+  type_chore: "type:chore"
 
 limits:                       # a project may lower these; roles never exceed policy limits
   items_per_run: 5
   todo_wip: 3
-  reviewer_new_issues: 3
+  auditor_new_issues: 10      # most new issues per auditor run
+  untriaged_max: 10           # auditor stops while this many needs-triage issues are open
+  triage_per_run: 15          # issues the triager handles per run
   stale_branch_days: 14
 
-roles_enabled: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
+roles_enabled: [auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
+
+triage:
+  gate: true                  # true = tester-issues takes only issues the triager has typed
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
 
-models: {}                    # optional per-role override of the policy's model (haiku, sonnet, opus),
-                              # e.g. { planner: sonnet }
+# Model per role, all in one place. A project overrides one role with e.g. models: { planner: sonnet }.
+# Allowed: haiku, sonnet, opus. Turn limits and tools stay in policies/<role>.yml.
+models:
+  auditor: sonnet
+  triager: haiku
+  tester-issues: sonnet
+  planner: haiku
+  fixer: sonnet
+  tester-prs: sonnet
+  reviewer-prs: opus
+  cleaner: haiku
 
 git:
   user_name: "routines-bot"

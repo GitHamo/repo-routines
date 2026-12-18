@@ -11,7 +11,6 @@ runtime:
   install: true
 
 claude:
-  model: sonnet
   max_turns: 120
   allowed_tools:
     - Read

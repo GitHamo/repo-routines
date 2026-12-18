@@ -20,6 +20,9 @@ labels:
   verified: ready-for-agent
   human: ready-for-human
 
-roles_enabled: [auditor, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
+roles_enabled: [auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
+
+models:
+  planner: sonnet              # a project override
 
 docs: [AGENTS.md, docs/missing.md]

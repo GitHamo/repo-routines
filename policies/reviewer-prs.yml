@@ -10,7 +10,6 @@ runtime:
   install: false
 
 claude:
-  model: opus
   max_turns: 80
   allowed_tools:
     - Read

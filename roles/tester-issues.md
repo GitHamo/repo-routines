@@ -5,10 +5,14 @@ is what lets the planner and fixer trust an issue.
 
 ## Which issues
 Open issues that are not pull requests, have none of `{{labels.verified}}`, `{{labels.todo}}`,
-`{{labels.in_progress}}`, `{{labels.human}}`, `{{labels.wontfix}}`, and either:
+`{{labels.in_progress}}`, `{{labels.human}}`, `{{labels.wontfix}}`, `{{labels.duplicate}}`, and either:
 - have no verdict from you yet, or
 - carry `{{labels.needs_triage}}`, or
 - carry `{{labels.needs_info}}` and were updated after your last marker.
+
+Triage gate: `{{triage.gate}}`. When it is `true`, take only issues that already carry one of
+`{{labels.type_bug}}`, `{{labels.type_feature}}`, `{{labels.type_chore}}` (the triager sorted them);
+leave the rest for the triager.
 
 Oldest first, at most `limits.items_per_run` (and never more than the policy limit).
 
