@@ -16,7 +16,9 @@ CI is still running; they will be picked up next run.
    (`git checkout <pr-head> -- <test files>`) and run them with `{{commands.test}}`. They must fail
    for the reason the issue describes. Then restore the working tree.
 4. **Passes with the change**: check out the PR head (`gh pr checkout N`) and run the new tests,
-   then the full suite (`{{commands.test}}`, and `{{commands.test_js}}` if configured).
+   then the full suite (`{{commands.test}}`, and `{{commands.test_js}}` if configured). If the PR
+   changes what a page shows or does and `{{commands.browser}}` is configured, run the browser tests
+   too (`{{commands.browser}}`), only against the project's own app on localhost.
 5. Check the issue's expected result is actually met, including edge cases the issue mentions.
 6. Verdict:
    - All good: add `{{labels.test_passed}}`, remove `{{labels.test_failed}}`.

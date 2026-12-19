@@ -27,8 +27,10 @@ Oldest first, at most `limits.items_per_run` (and never more than the policy lim
      - Missing behaviour or feature: write a test that asserts the requested behaviour and show
        that it fails today. A missing button or field counts: render it and look for it.
      - Frontend (components, pages): render it with what the project provides, a component or DOM
-       test in `{{commands.test_js}}` or a browser if one is set up. Do not spend long stubbing
-       browser globals by hand.
+       test in `{{commands.test_js}}`, or, when the issue is about what a page looks like or does
+       in a real browser and `{{commands.browser}}` is configured, a small browser test run with
+       that command. Browser tests only open the project's own app on localhost, never other sites.
+       Do not spend long stubbing browser globals by hand.
      - Refactor or upgrade: run a command that shows the problem (an outdated or audit report,
        a usage count, a failing analyzer rule).
    - **Read the code.** Find the code the issue is about on `{{base_branch}}`: the files involved,

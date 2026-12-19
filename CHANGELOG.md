@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.4.0
+
+- New optional command `commands.browser` (one command, e.g. `npx playwright test`). Only
+  tester-issues and tester-prs may run it; the other roles still cannot start a browser. Empty
+  means no browser tests. The project needs `@playwright/test` and a Playwright config that
+  starts its own app (the agent-host image ships Playwright 1.66.0 with headless Chromium).
+
 ## v2.3.0
 
 - New role **triager** (Haiku): sorts issues nobody has sorted yet before they are tested. Marks

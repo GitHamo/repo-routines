@@ -24,6 +24,7 @@ claude:
     - Bash(git checkout -- *)
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
+    - Bash({{commands.browser}} *)
     - Bash(gh issue list *)
     - Bash(gh issue view *)
     - Bash(gh issue edit *)

@@ -26,6 +26,7 @@ claude:
     - Bash(git stash *)
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
+    - Bash({{commands.browser}} *)
     - Bash(gh pr list *)
     - Bash(gh pr view *)
     - Bash(gh pr diff *)
