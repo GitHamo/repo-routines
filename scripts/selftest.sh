@@ -54,10 +54,9 @@ for policy in "$KIT"/policies/*.yml; do
 
   if [ "$ROLE" = fixer ]; then
     check "fixer override included" 'grep -q "Fixture override" <<<"$prompt"'
-    check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push origin claude/\*)"'
-    check "fixer push limited to prefix" 'grep -qF "\"Bash(git push origin claude/*)\"" <<<"$args"'
+    check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'
+    check "fixer cannot push or open PRs" '! grep -qF "\"Bash(git push origin claude" <<<"$args" && grep -qF -- "--disallowedTools" <<<"$args"'
     check "fixer test command filled" 'grep -qF "Bash(./vendor/bin/phpunit -c phpunit.xml *)" <<<"$args"'
-    check "fixer base branch push denied" 'grep -qF "\"Bash(git push origin develop*)\"" <<<"$args"'
     check "unset static command dropped" '! grep -q "(not configured)" <<<"$args" && grep -q "commands.static" "$work/notices"'
   else
     check "no other role's override" '! grep -q "Fixture override" <<<"$prompt"'

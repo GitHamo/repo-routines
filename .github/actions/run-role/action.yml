@@ -30,7 +30,10 @@ runs:
       shell: bash
       env:
         KIT_PATH: ${{ inputs.kit_path }}
-      run: echo "/${KIT_PATH}/" >> .git/info/exclude
+      run: |
+        echo "/${KIT_PATH}/" >> .git/info/exclude
+        echo "/.routines-out/" >> .git/info/exclude
+        rm -rf .routines-out
 
     - name: Read project config and role policy
       id: cfg
@@ -131,3 +134,13 @@ runs:
         # Prompt on stdin: it can be larger than one command-line argument may be.
         claude -p --output-format text --strict-mcp-config --mcp-config "$no_mcp" "${args[@]}" \
           < "$RUNNER_TEMP/routine-prompt.md"
+
+    # The fixer cannot push (the host asks for approval on pushes and nobody is there to give it).
+    # Claude commits; this step pushes a branch under branch_prefix and opens the PR.
+    - name: Deliver the fixer's work
+      if: ${{ !cancelled() && inputs.role == 'fixer' && steps.cfg.outputs.enabled == 'true' }}
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+      run: bash "$KIT/scripts/deliver.sh"

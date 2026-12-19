@@ -1,5 +1,5 @@
 role: fixer
-summary: Takes one Todo issue (or one PR with open feedback) and delivers one focused PR. The only role that writes code.
+summary: Takes one Todo issue (or one PR with open feedback) and commits one focused change. The only role that writes code. It never pushes; a kit step after the run pushes the branch and opens the PR.
 
 github:                     # must match the fixer job in run-role.yml
   contents: write
@@ -28,8 +28,6 @@ claude:
     - Bash(git checkout *)
     - Bash(git add *)
     - Bash(git commit *)
-    - Bash(git push origin {{branch_prefix}}*)
-    - Bash(git push -u origin {{branch_prefix}}*)
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
     - Bash({{commands.static}} *)
@@ -41,17 +39,14 @@ claude:
     - Bash(gh pr view *)
     - Bash(gh pr diff *)
     - Bash(gh pr checks *)
-    - Bash(gh pr create *)
     - Bash(gh pr comment *)
     - Bash(gh pr edit *)
     - Skill(tdd)              # installed on the host, see contracts/skills.yml
     - Skill(diagnosing-bugs)
     - Skill(pr)
   disallowed_tools:
-    - Bash(git push --force *)
-    - Bash(git push -f *)
-    - Bash(git push --force-with-lease *)
-    - Bash(git push origin {{base_branch}}*)
+    - Bash(git push *)                       # the kit pushes and opens the PR after the run (scripts/deliver.sh)
+    - Bash(gh pr create *)
     - Bash(git reset --hard *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)

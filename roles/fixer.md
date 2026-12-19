@@ -20,8 +20,8 @@ Take the first that needs work:
 - has failing checks caused by its own change.
 
 For that PR: read every unanswered comment and the tester/reviewer findings. Fix what is correct;
-reply with reasons where you disagree. Run the tests, commit on the PR's branch, push once with
-`git push origin <branch>`, then reply on each thread saying what changed. Stop after this PR.
+reply with reasons where you disagree. Run the tests and commit on the PR's branch. Do not push (see Delivery). Write `.routines-out/pr.md`
+with one line saying what changed, then reply on each thread saying what changed. Stop after this PR.
 
 ## 2. Otherwise, one new issue
 Take the oldest open issue with `{{labels.todo}}` that no open PR references. Then:
@@ -34,12 +34,20 @@ Take the oldest open issue with `{{labels.todo}}` that no open PR references. Th
 5. Run `{{commands.test}}` (and `{{commands.test_js}}`, `{{commands.static}}` if configured). Never
    skip, disable or weaken a test to get green. At most 3 fix attempts; otherwise discard the work,
    put the issue back to `{{labels.todo}}`, comment what blocked you, and stop.
-6. Commit "<short summary> (Fixes #N)", push once: `git push -u origin {{branch_prefix}}issue-N`.
-7. Open the PR into `{{base_branch}}`, not a draft, titled "{{pr_title_prefix}}: <issue title> (#N)".
-   Body: what changed, how it was tested, what you checked, and "Fixes #N", then marker and footer.
+6. Commit "<short summary> (Fixes #N)". Stay on the branch. Do not push.
+7. Write the PR text to `.routines-out/pr.md`: the first line is the title, "{{pr_title_prefix}}: <issue title> (#N)",
+   then a blank line, then the body: what changed, how it was tested, what you checked, and "Fixes #N",
+   then marker and footer. Write this file only when the work is done and the tests pass.
+
+## Delivery
+You cannot push or open PRs: this machine asks for approval on pushes and nobody is there to give it.
+After you finish, a step outside your control pushes the branch you are on (only if it starts with
+`{{branch_prefix}}`, never forced, never `{{base_branch}}`) and opens the PR from `.routines-out/pr.md`.
+It delivers only if that file exists, so write it as the last thing you do, and only for work you
+stand behind. If you give up on an issue, do not write it, and switch back to `{{base_branch}}`.
+The folder `.routines-out/` is ignored by git.
 
 ## Rules
 - One issue per PR. Never bundle.
-- Push only to branches under `{{branch_prefix}}`. Never force-push. Never push to `{{base_branch}}`.
+- Never force-push or push to `{{base_branch}}`: you cannot push at all (see Delivery).
 - Never merge, approve, or close anything. Never relabel issues except as described here.
-- Push as few times as possible: once per run.

@@ -19,7 +19,7 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 | `triager` | Sorts new issues: type label, `duplicate`, or asks for your decision | read code, write issues |
 | `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
 | `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
-| `fixer` | One Todo issue → one PR, or one PR's feedback | write code (prefix branches only), PRs, issues |
+| `fixer` | One Todo issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
 | `tester-prs` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer-prs` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
 | `cleaner` | Deletes stale `claude/` branches (report-only by default) | write code (branch deletion) |
@@ -152,6 +152,9 @@ GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` togeth
 
 - GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
   60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
+- The fixer never pushes itself: `scripts/deliver.sh` runs after it, pushes the branch it is on (only
+  under `branch_prefix`, never forced) and opens the PR from `.routines-out/pr.md`. That keeps the
+  fixer working where `git push` needs an approval nobody can give.
 - Pushes made with the built-in Actions token don't start other workflows, so the fixer's PRs only
   trigger CI when the project sets `ROUTINES_GH_TOKEN`.
 - Tool rules in policies stop Claude's commands; branch rulesets on the project are what truly

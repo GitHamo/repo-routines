@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.6.0
+
+- The fixer no longer pushes or opens PRs itself. On a machine where `git push` needs approval (the
+  home-cloud box) a scheduled run cannot give it, so the fixer's push was denied. Now Claude only
+  commits and writes the PR text to `.routines-out/pr.md`; a new step after the run
+  (`scripts/deliver.sh`) pushes the branch and opens the PR. It pushes only a branch that starts with
+  `branch_prefix`, never forced, never the base branch, and only when `pr.md` exists. The fixer
+  policy now disallows `git push *` and `gh pr create *`.
+
 ## v2.5.0
 
 - reviewer-prs now runs on Sonnet; no role uses Opus by default (the `opus` value is still allowed
