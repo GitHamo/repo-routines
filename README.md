@@ -116,9 +116,23 @@ with `gh workflow run routines.yml -f role=planner`.
 ## Versioning
 
 Tag releases (`v1.0.0`) and move a major tag (`v1`) along with compatible releases. Projects pin
-the major tag in two places in `routines.yml` (the `uses:` ref and `kit_version`), which must match.
-Breaking changes to config keys, labels or role behaviour get a new major tag, and each project
+the major tag in the `uses:` ref of `routines.yml` (`kit_version` is optional and defaults to the
+current major). Breaking changes to config keys, labels or role behaviour get a new major tag, and each project
 moves when you choose, through a normal PR.
+
+### Publishing a release
+
+Releases come as a git bundle (`repo-routines-v<Version>.bundle`) when they are built in a session
+that cannot push tags. On your computer, keep `release.ps1` next to the repo folders and run:
+
+```
+.\release.ps1 repo-routines 2.5.0
+```
+
+It finds the bundle (next to the script or in Downloads), fast-forwards `main`, tags the version,
+pushes, moves the major tag (`v2`) and lists the tags on GitHub. It stops without changing anything
+if the bundle is missing, the working tree is dirty or the tag already exists. Wait for kit CI to be
+green before projects move to the new version.
 
 ## Developing the kit
 

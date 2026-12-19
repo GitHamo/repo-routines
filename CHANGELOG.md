@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.4.1
+
+- Docs only: how to publish a release with `release.ps1`; `kit_version` is described as optional.
+
 ## v2.4.0
 
 - New optional command `commands.browser` (one command, e.g. `npx playwright test`). Only
