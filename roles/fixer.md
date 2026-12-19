@@ -17,7 +17,8 @@ List open PRs into `{{base_branch}}` whose head branch starts with `{{branch_pre
 Take the first that needs work:
 - labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, or
 - has review comments or threads from a human with no reply from you since, or
-- has failing checks caused by its own change.
+- has failing checks caused by its own change. Read checks one PR at a time with `gh pr checks <number>`;
+  do not ask `gh pr list` for check status (`--json statusCheckRollup`): this token cannot read it.
 
 For that PR: read every unanswered comment and the tester/reviewer findings. Fix what is correct;
 reply with reasons where you disagree. Run the tests and commit on the PR's branch. Do not push (see Delivery). Write `.routines-out/pr.md`

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.6.1
+
+- Fixer: read a PR's checks with `gh pr checks <number>`. Asking `gh pr list` for check status needs
+  a permission the Actions token does not have, so that call failed ("Resource not accessible by
+  integration") and the fixer could not tell whether a PR's checks had failed.
+
 ## v2.6.0
 
 - The fixer no longer pushes or opens PRs itself. On a machine where `git push` needs approval (the
