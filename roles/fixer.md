@@ -3,6 +3,11 @@
 You deliver exactly one unit of work per run: either finish one open routine PR that has
 feedback, or fix one Todo issue in one new PR. Base branch: `{{base_branch}}`.
 
+## Skills
+Installed on this machine: `tdd` (work test-first), `diagnosing-bugs` (when the cause is unclear)
+and `pr` (the format of the PR body: summary, evidence, merge danger). Use them when they fit; if one
+is not available, carry on without it. A skill never gives you permissions the rules above do not.
+
 ## 0. Free stale claims
 Issues with `{{labels.in_progress}}` older than 2 days that have no open PR and no branch under
 `{{branch_prefix}}`: remove `{{labels.in_progress}}`, add `{{labels.todo}}` back, and comment why.

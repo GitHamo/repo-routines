@@ -16,6 +16,10 @@ leave the rest for the triager.
 
 Oldest first, at most `limits.items_per_run` (and never more than the policy limit).
 
+## Skills
+The skill `diagnosing-bugs` is installed here. Use it when an issue is a bug you cannot reproduce at
+the first try or whose cause is unclear. If it is not available, carry on without it.
+
 ## For each issue
 1. Read it fully, including comments. Find the code it is about on `{{base_branch}}`.
 2. Do two things for every issue, whatever its kind (backend, frontend, refactor, feature):

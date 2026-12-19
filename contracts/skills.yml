@@ -1,0 +1,11 @@
+# Skills the kit's policies may use (as `Skill(<name>)` entries in policies/<role>.yml).
+# The host that runs the roles installs them once for every project; projects do not carry them.
+# agent-host reads this list at build time. `source` is the skills repository and the folder
+# each skill lives in; the host pins the exact commit.
+source:
+  repo: https://github.com/mattpocock/skills
+  # Path of each skill's folder inside the repository.
+  skills:
+    diagnosing-bugs: skills/engineering/diagnosing-bugs
+    tdd: skills/engineering/tdd
+    pr: skills/engineering/pr

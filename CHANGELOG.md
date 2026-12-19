@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.5.0
+
+- reviewer-prs now runs on Sonnet; no role uses Opus by default (the `opus` value is still allowed
+  in `models:`).
+- Skills: policies can allow `Skill(<name>)`. The skills a role may use are installed once on the
+  host, not in projects (list in `contracts/skills.yml`; agent-host v1.7.0 installs it). Allowed:
+  tester-issues `diagnosing-bugs`, tester-prs `tdd`, fixer `tdd`, `diagnosing-bugs` and `pr` (the
+  PR body format). A skill never widens a role's tool rules. Kit CI fails if a policy allows a skill
+  that is not listed.
+
 ## v2.4.1
 
 - Docs only: how to publish a release with `release.ps1`; `kit_version` is described as optional.

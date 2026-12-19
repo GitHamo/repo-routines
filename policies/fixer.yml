@@ -44,6 +44,9 @@ claude:
     - Bash(gh pr create *)
     - Bash(gh pr comment *)
     - Bash(gh pr edit *)
+    - Skill(tdd)              # installed on the host, see contracts/skills.yml
+    - Skill(diagnosing-bugs)
+    - Skill(pr)
   disallowed_tools:
     - Bash(git push --force *)
     - Bash(git push -f *)

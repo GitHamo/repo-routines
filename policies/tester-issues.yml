@@ -30,6 +30,7 @@ claude:
     - Bash(gh issue edit *)
     - Bash(gh issue comment *)
     - Bash(gh pr list *)
+    - Skill(diagnosing-bugs)  # installed on the host, see contracts/skills.yml
   disallowed_tools:
     - Bash(git commit *)
     - Bash(git push *)

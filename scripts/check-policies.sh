@@ -34,4 +34,14 @@ for policy in "$KIT"/policies/*.yml; do
   fi
 done
 
+# Every Skill(<name>) a policy allows must be listed in contracts/skills.yml, because the host
+# installs exactly that list. (grep keeps this check independent of the yq flavour.)
+listed="$(sed -n '/^  skills:/,$p' "$KIT/contracts/skills.yml" | grep -oE '^    [a-z0-9-]+:' | tr -d ' :')"
+while IFS= read -r used; do
+  [ -n "$used" ] || continue
+  if printf '%s\n' "$listed" | grep -qx "$used"; then echo "ok   skill $used"; else
+    echo "FAIL skill '$used' is allowed in a policy but not listed in contracts/skills.yml"; fail=1
+  fi
+done < <(grep -hoE '^[[:space:]]*-[[:space:]]*Skill\([a-z0-9-]+\)' "$KIT"/policies/*.yml | sed -E 's/.*Skill\(([a-z0-9-]+)\).*/\1/' | sort -u)
+
 exit "$fail"

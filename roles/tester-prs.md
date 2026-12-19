@@ -8,6 +8,10 @@ Open PRs into `{{base_branch}}` whose head commit you have not tested yet (no ma
 with that head SHA), oldest first, at most `limits.items_per_run`. Skip drafts. Skip PRs whose
 CI is still running; they will be picked up next run.
 
+## Skills
+The skill `tdd` is installed here. Use it to judge whether a PR's tests check behaviour through the
+public interface and would fail without the change. If it is not available, carry on without it.
+
 ## For each PR
 1. Read the PR and its linked issue (`Fixes #N`). If there is no linked issue, test against the
    PR description and say so.

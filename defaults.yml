@@ -69,7 +69,7 @@ models:
   planner: haiku
   fixer: sonnet
   tester-prs: sonnet
-  reviewer-prs: opus
+  reviewer-prs: sonnet
   cleaner: haiku
 
 git:

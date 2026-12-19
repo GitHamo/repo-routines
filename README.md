@@ -96,6 +96,10 @@ engine. A runner that accepts these jobs must provide:
 - **Optionally, a signed-in `claude` command.** If the project sets no `CLAUDE_CODE_OAUTH_TOKEN`
   secret, the engine runs `claude -p` on the runner with that machine's own Claude login instead
   of `claude-code-action`. The machine's managed Claude Code settings then also apply to routines.
+- **Optionally, the skills in `contracts/skills.yml`** in the signed-in user's `~/.claude/skills/`.
+  Policies allow them with `Skill(<name>)`, and the role files say when to use them. They are
+  installed once on the machine, so projects carry nothing. A role works without them: the role
+  text says to carry on if a skill is missing.
 
 On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls `use-php` and
 `use-node` instead. Everything else, roles, policies and permissions, is identical.

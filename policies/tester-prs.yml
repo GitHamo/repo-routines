@@ -35,6 +35,7 @@ claude:
     - Bash(gh pr comment *)
     - Bash(gh pr edit *)
     - Bash(gh issue view *)
+    - Skill(tdd)              # installed on the host, see contracts/skills.yml
   disallowed_tools:
     - Edit
     - Write
