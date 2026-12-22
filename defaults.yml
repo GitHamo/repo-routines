@@ -47,8 +47,7 @@ labels:                       # role vocabulary -> label names in this repo
 limits:                       # a project may lower these; roles never exceed policy limits
   items_per_run: 5
   todo_wip: 3
-  auditor_new_issues: 10      # most new issues per auditor run
-  untriaged_max: 10           # auditor stops while this many needs-triage issues are open
+  auditor_new_issues: 10      # most new issues per auditor run, however many are already open
   triage_per_run: 15          # issues the triager handles per run
   stale_branch_days: 14
 

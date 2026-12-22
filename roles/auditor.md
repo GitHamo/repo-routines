@@ -20,10 +20,9 @@ Ignore style preferences, naming taste, and anything a formatter or linter alrea
    `<!-- routine:reviewer-scan ... -->`. Count those as yours too.
 2. Scan. Collect candidate findings with file paths, line numbers and evidence.
 3. Keep only findings that are concrete, verifiable and worth a PR. Rank by impact.
-4. Count open issues carrying `{{labels.needs_triage}}`. Room = `limits.untriaged_max` minus that
-   count. If there is no room, open nothing and say so in your report: the testers have not caught
-   up yet. Otherwise open at most the room, and at most `limits.auditor_new_issues` (never more than
-   the policy limit), best first, skipping any finding whose slug already exists (open or closed).
+4. Open at most `limits.auditor_new_issues` issues in this run (never more than the policy limit),
+   best first, skipping any finding whose slug already exists (open or closed). The limit counts only
+   issues you open in this run; how many issues are already open does not matter.
 
 ## Each issue you open
 - Title: short and specific, e.g. "Expense import accepts negative amounts".

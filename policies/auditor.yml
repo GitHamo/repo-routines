@@ -33,5 +33,5 @@ claude:
     - Bash(gh api *)
 
 limits:
-  max_new_issues: 10         # lowered further by config limits.auditor_new_issues and untriaged_max
+  max_new_issues: 10         # lowered further by config limits.auditor_new_issues
 may_set_labels: [needs_triage, source_auditor]

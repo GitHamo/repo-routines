@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.7.0
+
+- auditor: the number of issues already open no longer stops it. The only limit is
+  `limits.auditor_new_issues` (10) new issues per run. `limits.untriaged_max` is gone; a project
+  config that still sets it is unaffected, and the line can be removed.
+
 ## v2.6.1
 
 - Fixer: read a PR's checks with `gh pr checks <number>`. Asking `gh pr list` for check status needs

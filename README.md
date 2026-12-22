@@ -15,7 +15,7 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 
 | Role | Does | GitHub access |
 |---|---|---|
-| `auditor` | Scans the codebase, opens evidenced issues while fewer than `limits.untriaged_max` wait for testing | read code, write issues |
+| `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
 | `triager` | Sorts new issues: type label, `duplicate`, or asks for your decision | read code, write issues |
 | `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
 | `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
