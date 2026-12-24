@@ -25,6 +25,17 @@ claude:
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
     - Bash({{commands.browser}} *)
+    - Bash({{commands.build}} *)
+    - Bash({{commands.static}} *)
+    - Bash({{commands.audit}} *)
+    # The machine's toolchain, to build, install and run whatever the check needs. These can run any
+    # code as the runner's user, so use them only on repos you trust. The job's token cannot push.
+    - Bash(npm *)
+    - Bash(npx *)
+    - Bash(node *)
+    - Bash(php *)
+    - Bash(composer *)
+    - Bash(./vendor/bin/*)
     - Bash(gh issue list *)
     - Bash(gh issue view *)
     - Bash(gh issue edit *)
@@ -32,6 +43,7 @@ claude:
     - Bash(gh pr list *)
     - Skill(diagnosing-bugs)  # installed on the host, see contracts/skills.yml
   disallowed_tools:
+    - Bash(npm publish *)
     - Bash(git commit *)
     - Bash(git push *)
     - Bash(gh issue close *)

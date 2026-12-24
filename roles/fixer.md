@@ -32,7 +32,9 @@ Take the oldest open issue with `{{labels.todo}}` that no open PR references. Th
 3. Branch: `git switch -c {{branch_prefix}}issue-N {{base_branch}}` (fetch first).
 4. Implement test-first: a test that fails without the fix, then the fix. You may delegate the
    implementation to a sub-agent, but you review its full diff yourself as a strict senior reviewer.
-5. Run `{{commands.test}}` (and `{{commands.test_js}}`, `{{commands.static}}` if configured). Never
+5. Run `{{commands.test}}` (and `{{commands.test_js}}`, `{{commands.static}}` if configured). If you
+   touched frontend code or build config, also run `{{commands.build}}` and then `{{commands.browser}}`
+   (each if configured; browser tests use the built assets). Never
    skip, disable or weaken a test to get green. At most 3 fix attempts; otherwise discard the work,
    put the issue back to `{{labels.todo}}`, comment what blocked you, and stop.
 6. Commit "<short summary> (Fixes #N)". Stay on the branch. Do not push.

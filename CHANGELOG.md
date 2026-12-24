@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.8.0
+
+- Testers use the machine they run on. tester-issues and tester-prs may now build, install packages
+  and run anything through `npm`, `npx`, `node`, `php`, `composer` and `./vendor/bin/`, and tester-prs
+  may write throwaway tests. They must run every check the issue asks for that the machine can do.
+  They still cannot commit or push, and their GitHub token stays read-only for code.
+- New optional command `commands.build` (e.g. `npm run build`), for the testers and the fixer. The
+  fixer may now also run `commands.browser`.
+- tester-prs rebuilds on the PR head before browser tests. Before, they ran on the base branch's assets.
+- tester-prs reads CI with `scripts/pr-checks.sh`, which needs only `checks: read`. `gh pr checks`
+  failed with the Actions token.
+
 ## v2.7.0
 
 - auditor: the number of issues already open no longer stops it. The only limit is

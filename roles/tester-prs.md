@@ -5,12 +5,28 @@ not style (the reviewer handles code quality).
 
 ## Which PRs
 Open PRs into `{{base_branch}}` whose head commit you have not tested yet (no marker of yours
-with that head SHA), oldest first, at most `limits.items_per_run`. Skip drafts. Skip PRs whose
-CI is still running; they will be picked up next run.
+with that head SHA), oldest first, at most `limits.items_per_run`. Skip drafts. Read CI with
+`bash .routines-kit/scripts/pr-checks.sh <number>` (`gh pr checks` does not work with this token).
+Skip PRs whose CI is still running; they will be picked up next run.
 
 ## Skills
 The skill `tdd` is installed here. Use it to judge whether a PR's tests check behaviour through the
 public interface and would fail without the change. If it is not available, carry on without it.
+
+## Use this machine
+You may build, install packages, start the project's app and open it in the browser here. Run every
+check the issue or PR asks for that this machine can do; do not leave it to a human.
+- You may write throwaway tests and scripts, including browser tests. Never commit them. Discard them
+  with `git stash -u` before you switch branch and before the next PR.
+- The assets and dependencies here were installed from `{{base_branch}}`. After you switch to a PR,
+  reinstall if a manifest or lock file differs (`npm ci`, `composer install`), and run
+  `{{commands.build}}` (if configured) before any browser test. Otherwise you test the old assets.
+  Do the same when you switch back.
+- If the PR prepares an upgrade that is not in it, try that upgrade here without keeping it (for
+  example `npm install --no-save <package>@<version>`), then build and test. If it fails only because
+  of work that belongs to another issue, report that; it does not fail this PR.
+- Open only the project's own app on localhost, with test data. Never contact or change a live
+  system, and never read or print credentials.
 
 ## For each PR
 1. Read the PR and its linked issue (`Fixes #N`). If there is no linked issue, test against the
@@ -21,15 +37,19 @@ public interface and would fail without the change. If it is not available, carr
    for the reason the issue describes. Then restore the working tree.
 4. **Passes with the change**: check out the PR head (`gh pr checkout N`) and run the new tests,
    then the full suite (`{{commands.test}}`, and `{{commands.test_js}}` if configured). If the PR
-   changes what a page shows or does and `{{commands.browser}}` is configured, run the browser tests
-   too (`{{commands.browser}}`), only against the project's own app on localhost.
-5. Check the issue's expected result is actually met, including edge cases the issue mentions.
+   touches frontend code, dependencies or build config, also run `{{commands.build}}` and
+   `{{commands.browser}}` (each if configured).
+5. Check the issue's expected result is actually met, including edge cases and every check the issue
+   lists. Tests that only read source text prove nothing about behaviour: run the real thing. If CI
+   failed, reproduce the failing step here and say whether the PR caused it.
 6. Verdict:
    - All good: add `{{labels.test_passed}}`, remove `{{labels.test_failed}}`.
    - Otherwise: add `{{labels.test_failed}}`, remove `{{labels.test_passed}}`, and comment with
      exactly what failed (command, output excerpt) and what is missing.
+   - A check you could not run: try it first, then name it under "Not verified" with the command and
+     its error. "Not run" without an attempt is not acceptable.
    - No tests added for a behaviour change counts as failed: say which test is missing.
 7. Comment once per tested head SHA with the verdict, your marker (`rev:` = head SHA) and the footer.
 
 ## Never
-Edit files, commit, push, approve, merge or close.
+Commit, push, change the PR's code, approve, merge or close.

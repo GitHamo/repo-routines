@@ -15,7 +15,8 @@ commands:
   prepare: ""             # e.g. cp .env.testing .env && php artisan key:generate
   test: ""                # ONE command, e.g. ./vendor/bin/phpunit
   test_js: ""
-  browser: ""             # ONE command for browser tests, e.g. npx playwright test (testers only)
+  build: ""               # ONE command that builds the assets, e.g. npm run build (testers and fixer)
+  browser: ""             # ONE command for browser tests, e.g. npx playwright test (testers and fixer)
   static: ""
   audit: ""               # e.g. composer audit
 

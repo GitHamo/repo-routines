@@ -1,5 +1,5 @@
 role: tester-prs
-summary: Checks that each open PR really resolves its issue (new tests fail without the change, pass with it) and labels the PR. Never pushes.
+summary: Checks that each open PR really resolves its issue (new tests fail without the change, pass with it) and labels the PR. May write throwaway checks locally; never commits or pushes.
 
 github:                     # must match the tester-prs job in run-role.yml
   contents: read
@@ -16,6 +16,8 @@ claude:
     - Read
     - Grep
     - Glob
+    - Edit                   # throwaway checks only, never committed
+    - Write
     - Bash(git status)
     - Bash(git fetch *)
     - Bash(git switch *)
@@ -27,18 +29,28 @@ claude:
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
     - Bash({{commands.browser}} *)
+    - Bash({{commands.build}} *)
+    - Bash({{commands.static}} *)
+    - Bash({{commands.audit}} *)
+    # The machine's toolchain, to build, install and run whatever the check needs. These can run any
+    # code as the runner's user, so use them only on repos you trust. The job's token cannot push.
+    - Bash(npm *)
+    - Bash(npx *)
+    - Bash(node *)
+    - Bash(php *)
+    - Bash(composer *)
+    - Bash(./vendor/bin/*)
     - Bash(gh pr list *)
     - Bash(gh pr view *)
     - Bash(gh pr diff *)
-    - Bash(gh pr checks *)
+    - Bash(bash .routines-kit/scripts/pr-checks.sh *)   # gh pr checks needs more than checks: read
     - Bash(gh pr checkout *)
     - Bash(gh pr comment *)
     - Bash(gh pr edit *)
     - Bash(gh issue view *)
     - Skill(tdd)              # installed on the host, see contracts/skills.yml
   disallowed_tools:
-    - Edit
-    - Write
+    - Bash(npm publish *)
     - Bash(git commit *)
     - Bash(git push *)
     - Bash(gh pr merge *)

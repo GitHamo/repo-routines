@@ -18,7 +18,8 @@ commands:                     # each must be ONE command (no && chains) except i
   prepare: ""                 # run by the engine after install
   test: ""
   test_js: ""
-  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); testers only
+  build: ""                   # ONE command that builds the assets (e.g. npm run build); testers and fixer
+  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); testers and fixer
   static: ""
   audit: ""
 

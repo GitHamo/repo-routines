@@ -24,8 +24,10 @@ the first try or whose cause is unclear. If it is not available, carry on withou
 1. Read it fully, including comments. Find the code it is about on `{{base_branch}}`.
 2. Do two things for every issue, whatever its kind (backend, frontend, refactor, feature):
    - **Run it.** Show that the issue really occurs by running something here and seeing the result.
-     Never commit or push anything you write; discard it with `git checkout -- .` / `git stash`
-     before the next issue.
+     Never commit or push anything you write; discard it with `git stash -u`
+     before the next issue. You may build, install packages and start the project's app here; reinstall
+     (`npm ci`, `composer install`) after an experiment that changed packages. Open only that app on
+     localhost, with test data. Never contact a live system or read or print credentials.
      - Bug: write a small failing test and run it with `{{commands.test}}` (or
        `{{commands.test_js}}`), on just that test.
      - Missing behaviour or feature: write a test that asserts the requested behaviour and show
@@ -33,14 +35,14 @@ the first try or whose cause is unclear. If it is not available, carry on withou
      - Frontend (components, pages): render it with what the project provides, a component or DOM
        test in `{{commands.test_js}}`, or, when the issue is about what a page looks like or does
        in a real browser and `{{commands.browser}}` is configured, a small browser test run with
-       that command. Browser tests only open the project's own app on localhost, never other sites.
+       that command. Run `{{commands.build}}` first if you changed frontend code. Browser tests only open the project's own app on localhost, never other sites.
        Do not spend long stubbing browser globals by hand.
      - Refactor or upgrade: run a command that shows the problem (an outdated or audit report,
-       a usage count, a failing analyzer rule).
+       a usage count, a failing analyzer rule), or try the upgrade here and show what breaks.
    - **Read the code.** Find the code the issue is about on `{{base_branch}}`: the files involved,
      the likely cause, and whether the requested change is one focused change.
-   Reading the code alone is never a confirmation. If you could not run it (for example it needs
-   a real browser, a service that is not here, or data you do not have), say exactly what is
+   Reading the code alone is never a confirmation. If you tried and could not run it (for example it needs
+   a service that is not here, or data you do not have), say exactly what is
    missing and treat the issue as not confirmed.
 3. Decide:
    - **Verified**: you ran it and saw the issue occur, you read the code, the expected result is

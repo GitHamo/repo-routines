@@ -52,6 +52,16 @@ for policy in "$KIT"/policies/*.yml; do
   check "argv file starts with model" '[ "${argv[0]}" = --model ] && [ "${argv[2]}" = --max-turns ]'
   check "argv file matches text args" '[ "$(printf "\"%s\" " "${argv[@]:5}" | grep -o "\"Bash" | wc -l)" = "$(grep -o "\"Bash" <<<"$args" | wc -l)" ]'
 
+  case "$ROLE" in
+    tester-issues|tester-prs)
+      check "tester may use the toolchain" '[ "$(grep -oE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"$args" | sort -u | wc -l)" = 5 ]'
+      check "tester cannot commit or push" 'denied="${args#*--disallowedTools}"; grep -qF "Bash(git commit *)" <<<"$denied" && grep -qF "Bash(git push *)" <<<"$denied"' ;;
+    *) check "no open toolchain" '! grep -qE "\"Bash\((npm|npx|node|php) \*\)" <<<"$args"' ;;
+  esac
+  case "$ROLE" in
+    tester-issues|tester-prs|fixer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
+  esac
+
   if [ "$ROLE" = fixer ]; then
     check "fixer override included" 'grep -q "Fixture override" <<<"$prompt"'
     check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'

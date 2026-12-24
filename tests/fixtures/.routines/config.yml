@@ -13,6 +13,7 @@ commands:
   prepare: cp .env.testing .env
   test: ./vendor/bin/phpunit -c phpunit.xml
   test_js: npm run test:js
+  build: npm run build
   audit: composer audit
   # static intentionally left empty: tools using it must be dropped
 
