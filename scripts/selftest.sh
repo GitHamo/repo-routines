@@ -54,7 +54,7 @@ for policy in "$KIT"/policies/*.yml; do
 
   case "$ROLE" in
     tester-issues|tester-prs)
-      check "tester may use the toolchain" '[ "$(grep -oE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"$args" | sort -u | wc -l)" = 5 ]'
+      check "tester may use the toolchain" '[ "$(grep -oE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args%%--disallowedTools*}" | sort -u | wc -l)" = 5 ] && ! grep -qE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args#*--disallowedTools}"'
       check "tester cannot commit or push" 'denied="${args#*--disallowedTools}"; grep -qF "Bash(git commit *)" <<<"$denied" && grep -qF "Bash(git push *)" <<<"$denied"' ;;
     *) check "no open toolchain" '! grep -qE "\"Bash\((npm|npx|node|php) \*\)" <<<"$args"' ;;
   esac

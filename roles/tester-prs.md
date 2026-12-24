@@ -24,7 +24,9 @@ check the issue or PR asks for that this machine can do; do not leave it to a hu
   Do the same when you switch back.
 - If the PR prepares an upgrade that is not in it, try that upgrade here without keeping it (for
   example `npm install --no-save <package>@<version>`), then build and test. If it fails only because
-  of work that belongs to another issue, report that; it does not fail this PR.
+  of work that belongs to another issue, report that; it does not fail this PR. After every such try,
+  also a failed one, do a clean install (`npm ci`, `composer install`) before you test anything else:
+  `git stash -u` does not restore ignored folders such as `node_modules`.
 - Open only the project's own app on localhost, with test data. Never contact or change a live
   system, and never read or print credentials.
 
