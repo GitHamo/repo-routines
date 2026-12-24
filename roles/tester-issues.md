@@ -26,7 +26,9 @@ the first try or whose cause is unclear. If it is not available, carry on withou
    - **Run it.** Show that the issue really occurs by running something here and seeing the result.
      Never commit or push anything you write; discard it with `git stash -u`
      before the next issue. You may build, install packages and start the project's app here; reinstall
-     (`npm ci`, `composer install`) after an experiment that changed packages. Open only that app on
+     (`npm ci`, `composer install`) after an experiment that changed packages, and run
+     `{{commands.build}}` again (if configured) after one that built assets, before the next issue:
+     `git stash -u` does not restore ignored files. Open only that app on
      localhost, with test data. Never contact a live system or read or print credentials.
      - Bug: write a small failing test and run it with `{{commands.test}}` (or
        `{{commands.test_js}}`), on just that test.
