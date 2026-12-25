@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.8.1
+
+- `report.step_summary: true` now also works on a self-hosted runner that uses its own Claude login.
+  Before, the setting was ignored there and the report was only in the job log.
+
 ## v2.8.0
 
 - Testers use the machine they run on. tester-issues and tester-prs may now build, install packages

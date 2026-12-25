@@ -119,6 +119,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
         RUNNER_KIND: ${{ runner.environment }}
+        DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
         # A role gets only the tools its policy lists: no claude.ai connectors and no MCP
         # servers configured on the machine (some, like a deployment server, may be allowed
         # there for interactive sessions).
@@ -131,9 +132,11 @@ runs:
         mapfile -d '' -t args < "$RUNNER_TEMP/routine-args"
         no_mcp="$RUNNER_TEMP/routine-no-mcp.json"
         echo '{"mcpServers":{}}' > "$no_mcp"
+        summary=/dev/null
+        if [ "$DISPLAY_REPORT" = true ]; then summary="$GITHUB_STEP_SUMMARY"; fi
         # Prompt on stdin: it can be larger than one command-line argument may be.
         claude -p --output-format text --strict-mcp-config --mcp-config "$no_mcp" "${args[@]}" \
-          < "$RUNNER_TEMP/routine-prompt.md"
+          < "$RUNNER_TEMP/routine-prompt.md" | tee -a "$summary"
 
     # The fixer cannot push (the host asks for approval on pushes and nobody is there to give it).
     # Claude commits; this step pushes a branch under branch_prefix and opens the PR.
