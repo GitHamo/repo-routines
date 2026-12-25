@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merges defaults.yml with the project's .routines/config.yml, checks the role,
-# and writes step outputs: enabled, php, php_extensions, node, needs_install, display_report.
+# and writes step outputs: enabled, php, php_extensions, node, needs_install, display_report, run_claude.
 set -euo pipefail
 : "${ROLE:?ROLE is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -26,6 +26,10 @@ out php_extensions "$(yq -r '(.runtime.php_extensions // []) | join(", ")' "$cfg
 out node "$(yq -r '.runtime.node // ""' "$cfg")"
 out needs_install "$(yq -r '.runtime.install // false' "$policy")"
 out display_report "$(yq -r '.report.step_summary // false' "$cfg")"
+# A report-only cleaner needs no Claude: scripts/merged-branches.sh writes its report.
+run_claude=true
+if [ "$ROLE" = cleaner ] && [ "$(yq -r '.cleaner.delete' "$cfg")" != true ]; then run_claude=false; fi
+out run_claude "$run_claude"
 
 if [ "$enabled" != "true" ]; then
   echo "::notice::Role '$ROLE' is not in roles_enabled for this repository; skipping."

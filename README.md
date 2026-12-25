@@ -22,7 +22,7 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 | `fixer` | One Todo issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
 | `tester-prs` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer-prs` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
-| `cleaner` | Deletes stale `claude/` branches (report-only by default) | write code (branch deletion) |
+| `cleaner` | Lists every branch already merged into the base or a protected branch, with a delete link. Deletes stale `claude/` branches only when `cleaner.delete` is true | write code (branch deletion) |
 
 Routines never merge, approve, close, or push to the base branch. Those stay yours.
 How the roles hand work to each other is defined in [`contracts/labels.md`](contracts/labels.md).

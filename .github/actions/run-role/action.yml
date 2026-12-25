@@ -102,7 +102,7 @@ runs:
         echo "Claude args: $args"
 
     - name: Run Claude Code
-      if: steps.cfg.outputs.enabled == 'true' && inputs.claude_code_oauth_token != ''
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.run_claude == 'true' && inputs.claude_code_oauth_token != ''
       uses: anthropics/claude-code-action@v1
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -114,7 +114,7 @@ runs:
         display_report: ${{ steps.cfg.outputs.display_report }}
 
     - name: Run Claude Code with this runner's own login
-      if: steps.cfg.outputs.enabled == 'true' && inputs.claude_code_oauth_token == ''
+      if: steps.cfg.outputs.enabled == 'true' && steps.cfg.outputs.run_claude == 'true' && inputs.claude_code_oauth_token == ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -137,6 +137,15 @@ runs:
         # Prompt on stdin: it can be larger than one command-line argument may be.
         claude -p --output-format text --strict-mcp-config --mcp-config "$no_mcp" "${args[@]}" \
           < "$RUNNER_TEMP/routine-prompt.md" | tee -a "$summary"
+
+    - name: List the branches that can be deleted
+      if: inputs.role == 'cleaner' && steps.cfg.outputs.enabled == 'true'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+        DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
+      run: bash "$KIT/scripts/merged-branches.sh"
 
     # The fixer cannot push (the host asks for approval on pushes and nobody is there to give it).
     # Claude commits; this step pushes a branch under branch_prefix and opens the PR.

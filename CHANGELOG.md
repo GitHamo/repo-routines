@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.9.0
+
+- cleaner: the report is now one table of every branch, whatever its prefix or age, whose code is
+  already in `base_branch` or one of `protected_branches`, each with a link to delete it. Branches
+  with an open PR or commits that are not merged yet are left out.
+- The table is made by `scripts/merged-branches.sh`. With `cleaner.delete: false` the cleaner no
+  longer starts Claude. What `cleaner.delete: true` may delete has not changed.
+
 ## v2.8.1
 
 - `report.step_summary: true` now also works on a self-hosted runner that uses its own Claude login.
