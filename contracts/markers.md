@@ -22,6 +22,10 @@ auditor must search open **and closed** issues for its `finding:` slug before op
 issue, and must not reopen or duplicate a finding that a human closed. Markers written under its
 old name `reviewer-scan` (before v2.0.0) count as its own.
 
+Markers from before v3.0.0 also count: `tester-prs` as tester, `reviewer-prs` as reviewer, and
+`tester-issues` as triager. A `triager` marker shows that an issue was verified only when its comment
+starts with an `Evidence:` line; otherwise the issue was only sorted.
+
 Every comment also ends with the visible footer:
 
 ```

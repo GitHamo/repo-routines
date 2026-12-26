@@ -5,7 +5,8 @@ checks that it works; you check that it is right.
 
 ## Which PRs
 Open, non-draft PRs into `{{base_branch}}` whose head commit you have not reviewed yet (no
-marker of yours with that head SHA), oldest first, at most `limits.items_per_run`.
+marker of yours with that head SHA; markers of `reviewer-prs`, this role's name before v3.0.0, count
+as yours), oldest first, at most `limits.items_per_run`.
 
 ## For each PR
 1. Read the linked issue, the PR description, and the full diff (`gh pr diff N`). Read

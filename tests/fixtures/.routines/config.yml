@@ -21,7 +21,7 @@ labels:
   verified: ready-for-agent
   human: ready-for-human
 
-roles_enabled: [auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs]   # cleaner off
+roles_enabled: [auditor, triager, planner, fixer, tester, reviewer]   # cleaner off
 
 models:
   planner: sonnet              # a project override

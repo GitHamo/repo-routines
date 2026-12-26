@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       role:
-        description: "Role to run now (auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner, labels)"
+        description: "Role to run now (auditor, triager, planner, fixer, tester, reviewer, cleaner, labels)"
         type: string
         required: true
   push:                          # creates any missing labels when the routines config changes

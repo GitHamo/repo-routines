@@ -1,6 +1,6 @@
 # Reusable engine. A project calls this from its own .github/workflows/routines.yml:
 #
-#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v2
+#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v3
 #
 # Each role has its own job, because GitHub token permissions must be written
 # statically per job. Keep every job's permissions in sync with policies/<role>.yml
@@ -11,14 +11,14 @@ on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner, or labels (create the routine labels)"
+        description: "Role to run: auditor, triager, planner, fixer, tester, reviewer, cleaner, or labels (create the routine labels)"
         required: true
         type: string
       kit_version:
-        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v2."
+        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v3."
         required: false
         type: string
-        default: v2
+        default: v3
       kit_repository:
         description: "Where the kit lives"
         required: false
@@ -53,7 +53,7 @@ jobs:
           ROLE: ${{ inputs.role }}
         run: |
           case "$ROLE" in
-            auditor|triager|tester-issues|planner|fixer|tester-prs|reviewer-prs|cleaner|labels) echo "Role: $ROLE" ;;
+            auditor|triager|planner|fixer|tester|reviewer|cleaner|labels) echo "Role: $ROLE" ;;
             *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
           esac
 
@@ -79,32 +79,6 @@ jobs:
       - uses: ./.routines-kit/.github/actions/run-role
         with:
           role: auditor
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
-
-  triager:
-    needs: check-role
-    if: inputs.role == 'triager'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/checkout@v5
-        with:
-          repository: ${{ inputs.kit_repository }}
-          ref: ${{ inputs.kit_version }}
-          path: .routines-kit
-          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: triager
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
@@ -137,11 +111,11 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-labels.sh"
 
-  tester-issues:
+  triager:
     needs: check-role
-    if: inputs.role == 'tester-issues'
+    if: inputs.role == 'triager'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     permissions:
       contents: read
       issues: write
@@ -158,7 +132,7 @@ jobs:
           persist-credentials: false
       - uses: ./.routines-kit/.github/actions/run-role
         with:
-          role: tester-issues
+          role: triager
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
@@ -221,9 +195,9 @@ jobs:
           gh_token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  tester-prs:
+  tester:
     needs: check-role
-    if: inputs.role == 'tester-prs'
+    if: inputs.role == 'tester'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 60
     permissions:
@@ -244,14 +218,14 @@ jobs:
           persist-credentials: false
       - uses: ./.routines-kit/.github/actions/run-role
         with:
-          role: tester-prs
+          role: tester
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  reviewer-prs:
+  reviewer:
     needs: check-role
-    if: inputs.role == 'reviewer-prs'
+    if: inputs.role == 'reviewer'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 45
     permissions:
@@ -271,7 +245,7 @@ jobs:
           persist-credentials: false
       - uses: ./.routines-kit/.github/actions/run-role
         with:
-          role: reviewer-prs
+          role: reviewer
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}

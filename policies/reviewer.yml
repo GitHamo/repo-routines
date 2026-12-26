@@ -1,7 +1,7 @@
-role: reviewer-prs
+role: reviewer
 summary: Reviews each open PR's diff against its target branch for correctness, security, scope and project rules, and labels the PR. Never pushes.
 
-github:                     # must match the reviewer-prs job in run-role.yml
+github:                     # must match the reviewer job in run-role.yml
   contents: read
   issues: read
   pull-requests: write

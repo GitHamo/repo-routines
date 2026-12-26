@@ -1,5 +1,25 @@
 # Changelog
 
+## v3.0.0
+
+Breaking: projects must move `uses:` from `v2` to `v3` and use the new role names.
+
+- **triager** now also does the work of `tester-issues`: it first sorts new issues (at most
+  `limits.triage_per_run`), then reproduces sorted ones (at most `limits.items_per_run`) and marks them
+  `verified` or `needs-info`. One run instead of two. It has the tools of `tester-issues`, runs on
+  Sonnet (was Haiku), and has 150 turns and 80 minutes for both parts. `tester-issues` is gone.
+- `tester-prs` is now **tester** and `reviewer-prs` is now **reviewer**. Their work has not changed.
+- Markers written under the old names still count, so nothing is tested or reviewed twice.
+- `triage.gate` is gone: the triager always sorts an issue before it verifies it. A project config that
+  still sets it is unaffected, and the line can be removed.
+- A role must be in `roles_enabled` by its exact name; before, part of a name also matched. A run stops
+  with an error when a project still uses an old name in `roles_enabled`, `models:` or
+  `.routines/overrides/`.
+- In a project: change `@v2` to `@v3` in `routines.yml`; in `roles_enabled` and `models:`, remove
+  `tester-issues` and rename the other two; rename or merge files in `.routines/overrides/`.
+- On agent-host: remove the `tester-issues` slot of each project and rename the other two at the same
+  time as the project moves to `v3`.
+
 ## v2.9.0
 
 - cleaner: the report is now one table of every branch, whatever its prefix or age, whose code is

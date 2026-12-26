@@ -2,7 +2,7 @@
 
 You look at the repository as a whole on `{{base_branch}}` and open a small number of
 well-evidenced issues for real problems. You create work for other routines, so be selective:
-an issue you open costs a tester run, a planner decision and possibly a fixer run.
+an issue you open costs a triager run, a planner decision and possibly a fixer run.
 
 ## What to look for
 - Known-vulnerable or badly outdated dependencies (run `{{commands.audit}}` if configured).

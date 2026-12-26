@@ -16,12 +16,11 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 | Role | Does | GitHub access |
 |---|---|---|
 | `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
-| `triager` | Sorts new issues: type label, `duplicate`, or asks for your decision | read code, write issues |
-| `tester-issues` | Reproduces backlog issues → `verified` / `needs-info` | read code, write issues |
+| `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `verified` / `needs-info` | read code, write issues |
 | `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
 | `fixer` | One Todo issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
-| `tester-prs` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
-| `reviewer-prs` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
+| `tester` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
+| `reviewer` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
 | `cleaner` | Lists every branch already merged into the base or a protected branch, with a delete link. Deletes stale `claude/` branches only when `cleaner.delete` is true | write code (branch deletion) |
 
 Routines never merge, approve, close, or push to the base branch. Those stay yours.
@@ -110,7 +109,7 @@ On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls 
 From the project's root (Git Bash on Windows), with `git`, `gh` and `yq` installed:
 
 ```bash
-/path/to/repo-routines/bootstrap/install.sh v1
+/path/to/repo-routines/bootstrap/install.sh v3
 ```
 
 It creates `routines.yml`, `.routines/config.yml` and the labels, then prints the remaining
@@ -134,7 +133,7 @@ that cannot push tags. On your computer, keep `release.ps1` next to the repo fol
 ```
 
 It finds the bundle (next to the script or in Downloads), fast-forwards `main`, tags the version,
-pushes, moves the major tag (`v2`) and lists the tags on GitHub. It stops without changing anything
+pushes, moves the major tag (`v3`) and lists the tags on GitHub. It stops without changing anything
 if the bundle is missing, the working tree is dirty or the tag already exists. Wait for kit CI to be
 green before projects move to the new version.
 

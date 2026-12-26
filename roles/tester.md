@@ -5,7 +5,7 @@ not style (the reviewer handles code quality).
 
 ## Which PRs
 Open PRs into `{{base_branch}}` whose head commit you have not tested yet (no marker of yours
-with that head SHA), oldest first, at most `limits.items_per_run`. Skip drafts. Read CI with
+with that head SHA; markers of `tester-prs`, this role's name before v3.0.0, count as yours), oldest first, at most `limits.items_per_run`. Skip drafts. Read CI with
 `bash .routines-kit/scripts/pr-checks.sh <number>` (`gh pr checks` does not work with this token).
 Skip PRs whose CI is still running; they will be picked up next run.
 

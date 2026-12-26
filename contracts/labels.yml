@@ -2,7 +2,7 @@
 # Keys match `labels:` in defaults.yml; the name comes from the project's merged config.
 needs_triage:   { color: "ededed", description: "Opened by a routine; not yet verified" }
 needs_info:     { color: "d876e3", description: "Cannot be verified as written; see comment" }
-verified:       { color: "0e8a16", description: "Confirmed on the base branch by tester-issues" }
+verified:       { color: "0e8a16", description: "Confirmed on the base branch by triager" }
 todo:           { color: "1d76db", description: "Ready for the fixer (planner keeps this short)" }
 in_progress:    { color: "fbca04", description: "Claimed by a fixer run" }
 blocked:        { color: "b60205", description: "Waits on another issue; see comment" }
@@ -11,10 +11,10 @@ wontfix:        { color: "ffffff", description: "Will not be done (human only)" 
 size_s:         { color: "c2e0c6", description: "Small effort" }
 size_m:         { color: "fef2c0", description: "Medium effort" }
 size_l:         { color: "f9d0c4", description: "Large effort" }
-test_passed:    { color: "0e8a16", description: "tester-prs: resolves the issue, tests green" }
-test_failed:    { color: "d93f0b", description: "tester-prs: does not resolve the issue or breaks tests" }
-review_ok:      { color: "0e8a16", description: "reviewer-prs: no blocking findings" }
-review_changes: { color: "d93f0b", description: "reviewer-prs: changes requested" }
+test_passed:    { color: "0e8a16", description: "tester: resolves the issue, tests green" }
+test_failed:    { color: "d93f0b", description: "tester: does not resolve the issue or breaks tests" }
+review_ok:      { color: "0e8a16", description: "reviewer: no blocking findings" }
+review_changes: { color: "d93f0b", description: "reviewer: changes requested" }
 source_auditor: { color: "c5def5", description: "Opened by auditor" }
 duplicate:      { color: "cfd3d7", description: "Same as another issue; see comment (triager)" }
 type_bug:       { color: "d73a4a", description: "Something is broken (triager)" }

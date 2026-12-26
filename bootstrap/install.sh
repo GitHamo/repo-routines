@@ -3,14 +3,14 @@
 #
 #   /path/to/repo-routines/bootstrap/install.sh [kit_version] [kit_repo]
 #
-# Defaults: kit_version = v2, kit_repo = GitHamo/repo-routines
+# Defaults: kit_version = v3, kit_repo = GitHamo/repo-routines
 # Needs: git, gh (logged in), yq (mikefarah v4). On Windows, run it in Git Bash.
 # It never overwrites existing files, and it never handles your tokens:
 # you add the secrets yourself at the end.
 set -euo pipefail
 
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-KIT_VERSION="${1:-v2}"
+KIT_VERSION="${1:-v3}"
 KIT_REPO="${2:-GitHamo/repo-routines}"
 
 for tool in git gh yq; do

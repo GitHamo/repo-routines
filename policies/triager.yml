@@ -1,34 +1,58 @@
 role: triager
-summary: Sorts new issues before they are tested. Marks duplicates, labels the type, and asks for your decision when unsure. Never changes code or closes issues.
+summary: Sorts new issues (type, duplicate, or a question for you), then reproduces them on the base branch and marks each verified or needs-info. May write throwaway tests locally; never commits.
 
 github:                     # must match the triager job in run-role.yml
   contents: read
   issues: write
 
 runtime:
-  install: false
+  install: true             # needs the test suite to reproduce issues
 
 claude:
-  max_turns: 40
+  max_turns: 150
   allowed_tools:
     - Read
     - Grep
     - Glob
+    - Edit                   # local reproduction tests only, never committed
+    - Write
+    - Bash(git log *)
+    - Bash(git show *)
+    - Bash(git diff *)
+    - Bash(git status)
+    - Bash(git stash *)
+    - Bash(git checkout -- *)
+    - Bash({{commands.test}} *)
+    - Bash({{commands.test_js}} *)
+    - Bash({{commands.browser}} *)
+    - Bash({{commands.build}} *)
+    - Bash({{commands.static}} *)
+    - Bash({{commands.audit}} *)
+    # The machine's toolchain, to build, install and run whatever the check needs. These can run any
+    # code as the runner's user, so use them only on repos you trust. The job's token cannot push.
+    - Bash(npm *)
+    - Bash(npx *)
+    - Bash(node *)
+    - Bash(php *)
+    - Bash(composer *)
+    - Bash(./vendor/bin/*)
     - Bash(gh issue list *)
     - Bash(gh issue view *)
     - Bash(gh issue edit *)
     - Bash(gh issue comment *)
     - Bash(gh search issues *)
     - Bash(gh label list *)
+    - Bash(gh pr list *)
+    - Skill(diagnosing-bugs)  # installed on the host, see contracts/skills.yml
   disallowed_tools:
-    - Edit
-    - Write
-    - Bash(git push *)
+    - Bash(npm publish *)
     - Bash(git commit *)
+    - Bash(git push *)
     - Bash(gh issue close *)
     - Bash(gh issue create *)
     - Bash(gh api *)
 
 limits:
-  max_items: 15              # lowered further by config limits.triage_per_run
-may_set_labels: [type_bug, type_feature, type_chore, duplicate, human]
+  max_sorted: 15             # part 1; lowered further by config limits.triage_per_run
+  max_items: 5               # part 2; lowered further by config limits.items_per_run
+may_set_labels: [type_bug, type_feature, type_chore, duplicate, human, verified, needs_info]

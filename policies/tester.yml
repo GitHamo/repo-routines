@@ -1,7 +1,7 @@
-role: tester-prs
+role: tester
 summary: Checks that each open PR really resolves its issue (new tests fail without the change, pass with it) and labels the PR. May write throwaway checks locally; never commits or pushes.
 
-github:                     # must match the tester-prs job in run-role.yml
+github:                     # must match the tester job in run-role.yml
   contents: read
   issues: read
   pull-requests: write

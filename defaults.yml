@@ -18,8 +18,8 @@ commands:                     # each must be ONE command (no && chains) except i
   prepare: ""                 # run by the engine after install
   test: ""
   test_js: ""
-  build: ""                   # ONE command that builds the assets (e.g. npm run build); testers and fixer
-  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); testers and fixer
+  build: ""                   # ONE command that builds the assets (e.g. npm run build); triager, tester and fixer
+  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); triager, tester and fixer
   static: ""
   audit: ""
 
@@ -49,13 +49,10 @@ limits:                       # a project may lower these; roles never exceed po
   items_per_run: 5
   todo_wip: 3
   auditor_new_issues: 10      # most new issues per auditor run, however many are already open
-  triage_per_run: 15          # issues the triager handles per run
+  triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
   stale_branch_days: 14
 
-roles_enabled: [auditor, triager, tester-issues, planner, fixer, tester-prs, reviewer-prs, cleaner]
-
-triage:
-  gate: true                  # true = tester-issues takes only issues the triager has typed
+roles_enabled: [auditor, triager, planner, fixer, tester, reviewer, cleaner]
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
@@ -64,12 +61,11 @@ cleaner:
 # Allowed: haiku, sonnet, opus. Turn limits and tools stay in policies/<role>.yml.
 models:
   auditor: sonnet
-  triager: haiku
-  tester-issues: sonnet
+  triager: sonnet
   planner: haiku
   fixer: sonnet
-  tester-prs: sonnet
-  reviewer-prs: sonnet
+  tester: sonnet
+  reviewer: sonnet
   cleaner: haiku
 
 git:

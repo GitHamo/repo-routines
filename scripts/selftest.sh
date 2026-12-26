@@ -53,13 +53,13 @@ for policy in "$KIT"/policies/*.yml; do
   check "argv file matches text args" '[ "$(printf "\"%s\" " "${argv[@]:5}" | grep -o "\"Bash" | wc -l)" = "$(grep -o "\"Bash" <<<"$args" | wc -l)" ]'
 
   case "$ROLE" in
-    tester-issues|tester-prs)
+    triager|tester)
       check "tester may use the toolchain" '[ "$(grep -oE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args%%--disallowedTools*}" | sort -u | wc -l)" = 5 ] && ! grep -qE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args#*--disallowedTools}"'
       check "tester cannot commit or push" 'denied="${args#*--disallowedTools}"; grep -qF "Bash(git commit *)" <<<"$denied" && grep -qF "Bash(git push *)" <<<"$denied"' ;;
     *) check "no open toolchain" '! grep -qE "\"Bash\((npm|npx|node|php) \*\)" <<<"$args"' ;;
   esac
   case "$ROLE" in
-    tester-issues|tester-prs|fixer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
+    triager|tester|fixer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
   esac
 
   if [ "$ROLE" = fixer ]; then
@@ -72,6 +72,22 @@ for policy in "$KIT"/policies/*.yml; do
     check "no other role's override" '! grep -q "Fixture override" <<<"$prompt"'
   fi
 done
+
+echo "== role names in a project's config"
+export ROLE=tester
+unset ROUTINES_CONFIG
+run_config() { GITHUB_OUTPUT="$work/out" GITHUB_ENV="$work/env" PROJECT_CONFIG="$1" bash "$KIT/scripts/read-config.sh" 2>&1; }
+yq '.roles_enabled = ["tester-extra"]' .routines/config.yml > "$work/partial.yml"
+: > "$work/out"
+run_config "$work/partial.yml" > /dev/null
+check "a role is enabled only by its exact name" 'grep -qx "enabled=false" "$work/out"'
+yq '.roles_enabled += ["tester-prs"]' .routines/config.yml > "$work/old-enabled.yml"
+check "old name in roles_enabled stops the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && grep -qF "tester-prs -> tester" "$work/msg"'
+yq '.models["reviewer-prs"] = "opus"' .routines/config.yml > "$work/old-model.yml"
+check "old name in models stops the run" '! run_config "$work/old-model.yml" > "$work/msg" && grep -qF "reviewer-prs -> reviewer" "$work/msg"'
+: > .routines/overrides/tester-issues.md
+check "old override file stops the run" '! run_config .routines/config.yml > "$work/msg" && grep -qF "tester-issues -> triager" "$work/msg"'
+rm .routines/overrides/tester-issues.md
 
 echo
 if [ "$fail" = 0 ]; then echo "selftest passed"; else echo "selftest FAILED"; fi
