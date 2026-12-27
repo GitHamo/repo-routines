@@ -16,6 +16,10 @@ on:
         required: false
   push:                          # creates any missing labels when the routines config changes
     paths: [.routines/config.yml]  # (only on the base branch; checked below)
+  # New commits or a draft: ready-to-merge no longer holds. Not `pull_request`, which does not run when
+  # there are conflicts. Keep it safe: never check out or run the pull request's code in this workflow.
+  pull_request_target:
+    types: [synchronize, converted_to_draft]
 
 # The most any role may get; each session's job in the kit narrows this down.
 permissions:
@@ -26,7 +30,36 @@ permissions:
   statuses: read
 
 jobs:
+  outdated-label:
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.labels[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5        # the default branch, not the pull request
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Remove ready-to-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          label="$(yq -r '.labels.ready_to_merge // "ready-to-merge"' .routines/config.yml)"
+          if jq -e --arg l "$label" 'any(.[]; ascii_downcase == ($l | ascii_downcase))' <<<"$LABELS" > /dev/null; then
+            gh pr edit "$PR" --remove-label "$label"
+          else
+            echo "#$PR does not have the label '$label'."
+          fi
+
   pick:
+    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -40,7 +40,8 @@ them; drafts, Dependabot, forks and pull requests into other branches are left a
 `scripts/ready-to-merge.sh`, not Claude, looks at every open pull request and sets `ready-to-merge` on
 the finished ones: both verdicts passed on the latest commit, CI green, no conflicts, not a draft. A pull
 request that triggers no CI counts as green. The script removes the label where a condition no longer
-holds. It runs at the end of `vet-prs`, so new commits lose the label at the next run, not at once.
+holds, at the end of each `vet-prs` run. New commits, or a change to draft, remove it at once: the
+project's `routines.yml` has a small job for that. Failing CI or new conflicts remove it at the next run.
 
 ## Roles
 
@@ -79,7 +80,7 @@ tests/*.sh                         the tests that use them, run by selftest.sh
 ## What a project contains
 
 ```
-.github/workflows/routines.yml     the only workflow: runs a routine (by hand or from agent-host), and syncs labels when the config changes
+.github/workflows/routines.yml     the only workflow: runs a routine (by hand or from agent-host), syncs labels when the config changes, and removes ready-to-merge on new commits
 .routines/config.yml               branches, runtime, commands, label names, limits
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```

@@ -31,7 +31,8 @@ or `.routines/overrides/`.
   request to judge, Claude is not started.
 - New label `labels.ready_to_merge` for finished pull requests. No role sets it: a script does, at the end
   of `vet-prs`, and removes it when a condition no longer holds.
-- The project's `routines.yml` must also grant `statuses: read`.
+- The project's `routines.yml` must also grant `statuses: read`, and has a new job that removes
+  `ready-to-merge` as soon as a pull request gets new commits or becomes a draft. Take both from the template.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
 ## v3.0.0
