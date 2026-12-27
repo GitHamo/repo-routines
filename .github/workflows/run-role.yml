@@ -163,6 +163,96 @@ jobs:
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
+  # vet-prs. The reviewer also judges when the tester's session failed.
+  tester:
+    needs: start
+    if: needs.start.outputs.routine == 'vet-prs'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: tester
+          number: ${{ needs.start.outputs.number }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  reviewer:
+    needs: [start, tester]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'vet-prs' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: reviewer
+          number: ${{ needs.start.outputs.number }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  # Not a session: a script, not Claude, decides which pull requests are finished. Also runs when a
+  # session failed, so the label never stays on a pull request that is no longer finished.
+  ready-to-merge:
+    needs: [start, tester, reviewer]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'vet-prs' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Set or remove ready-to-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/ready-to-merge.sh"
+
   cleaner:
     needs: start
     if: needs.start.outputs.routine == 'prune-branches'

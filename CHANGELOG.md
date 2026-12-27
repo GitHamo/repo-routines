@@ -7,10 +7,11 @@ replacement when a project still uses an old name in `models:`, `labels:`, `limi
 or `.routines/overrides/`.
 
 - You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
-  `triage-issues` or `prune-branches`; `resolve-issue`, `revise-pr` and `vet-prs` are known but not
-  built yet, and stop with an error. The v3 role names still start the matching routine, and `planner`
+  `triage-issues`, `vet-prs` or `prune-branches`; `resolve-issue` and `revise-pr` are known but not built
+  yet, and stop with an error. The v3 role names still start the matching routine, and `planner`
   ends successfully without doing anything.
-- New optional input `number`: `triage-issues` can be started for one given issue.
+- New optional input `number`: `triage-issues` can be started for one given issue, `vet-prs` for one
+  given pull request.
 - `roles_enabled` is replaced by `routines_enabled`, a list of routines (default: all). A config that
   still sets the old one stops the run.
 - Every session is its own job, limited to 55 minutes (the triager had 80, the auditor 45, the cleaner 20).
@@ -25,7 +26,12 @@ or `.routines/overrides/`.
   `in-progress`: v3 removed `verified` from them.
 - `labels.human` is split. `labels.needs_decision` means that a question waits for you;
   `labels.ready_for_human` means that a human does the work, and every role skips the issue.
-- New label `labels.ready_to_merge` for finished pull requests. No role sets it.
+- `vet-prs` runs the tester and then the reviewer, each in its own session, on pull requests a script
+  chose. They form their verdict before they read comments, and no longer wait for CI. Without a pull
+  request to judge, Claude is not started.
+- New label `labels.ready_to_merge` for finished pull requests. No role sets it: a script does, at the end
+  of `vet-prs`, and removes it when a condition no longer holds.
+- The project's `routines.yml` must also grant `statuses: read`.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
 ## v3.0.0

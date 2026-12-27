@@ -21,7 +21,7 @@ routines:
   vet-prs:
     roles: [tester, reviewer]
     takes: pull-request
-    built: false
+    built: true
   prune-branches:
     roles: [cleaner]
     built: true

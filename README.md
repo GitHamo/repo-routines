@@ -22,7 +22,7 @@ You start or schedule a **routine**. It calls one or more roles in a fixed order
 | `triage-issues` | triager | one issue |
 | `resolve-issue` (not built yet) | planner, implementer, tester, reviewer | one issue |
 | `revise-pr` (not built yet) | implementer, tester, reviewer | one pull request |
-| `vet-prs` (not built yet) | tester, reviewer | one pull request |
+| `vet-prs` | tester, reviewer | one pull request |
 | `prune-branches` | cleaner | |
 
 ```bash
@@ -34,6 +34,13 @@ The input is still called `role`, and the v3 role names still work: `auditor`, `
 (`resolve-issue`), `tester` (`vet-prs`), `reviewer` (`revise-pr`) and `cleaner`. A run started as
 `planner` ends successfully without doing anything. A project lists the routines it uses in
 `routines_enabled`; starting another one ends without changes.
+
+`vet-prs` tests and reviews the open pull requests whose latest commit has no verdict yet, whoever made
+them; drafts, Dependabot and pull requests into other branches are left alone. Then
+`scripts/ready-to-merge.sh`, not Claude, looks at every open pull request and sets `ready-to-merge` on
+the finished ones: both verdicts passed on the latest commit, CI green, no conflicts, not a draft. A pull
+request that triggers no CI counts as green. The script removes the label where a condition no longer
+holds. It runs at the end of `vet-prs`, so new commits lose the label at the next run, not at once.
 
 ## Roles
 

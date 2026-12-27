@@ -52,25 +52,9 @@ change defaults.yml '.routines_enabled -= ["vet-prs"]'
 check "a routine missing from the defaults" 'complains "defaults.yml routines_enabled"'
 
 echo "== policies: the order of roles in a routine"
-# vet-prs as it could be built: the tester, then the reviewer.
-two_sessions() {
-  fresh_kit
-  change contracts/routines.yml '.routines.vet-prs.built = true'
-  local role
-  for role in tester reviewer; do
-    ROLE="$role" PERMISSIONS="$(yq -o=json '.github' "$KIT/policies/$role.yml")" yq -i '
-      .jobs[strenv(ROLE)] = .jobs.triager
-      | .jobs[strenv(ROLE)].if = "needs.start.outputs.routine == '\''vet-prs'\''"
-      | .jobs[strenv(ROLE)].permissions = env(PERMISSIONS)
-      | .jobs[strenv(ROLE)].steps[-1].with.role = strenv(ROLE)' "$kit_copy/$workflow"
-  done
-  change "$workflow" '.jobs.reviewer.needs = ["start", "tester"]'
-}
-two_sessions
-check_kit
-check "the agreed order passes" '[ "$status" = 0 ]'
+fresh_kit
 change contracts/routines.yml '.routines.vet-prs.roles = ["reviewer", "tester"]'
 check "another order" 'complains "vet-prs: calls tester reviewer, agreed is reviewer tester"'
-two_sessions
+fresh_kit
 change "$workflow" '.jobs.reviewer.needs = "start"'
 check "a session that does not wait for the one before it" 'complains "reviewer: must need tester"'

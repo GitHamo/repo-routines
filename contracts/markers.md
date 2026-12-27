@@ -14,7 +14,8 @@ Every comment, review and issue a routine writes ends with a hidden marker on it
   issue, its `updatedAt` timestamp from `gh issue view --json updatedAt`.
 
 Before acting on an item, look for your own latest marker on it:
-- Same revision: you already handled this version. Skip it.
+- Same revision: you already handled this version. Skip it, unless the run was started for this item or
+  a script chose it for you.
 - Older revision: the item changed. Handle it again and write a new marker.
 - None: handle it.
 

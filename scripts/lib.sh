@@ -48,6 +48,39 @@ render() {
   printf '%s\n' "$text"
 }
 
+# Role names of earlier kit versions, and what they are called now.
+renamed_roles='reviewer-scan auditor
+tester-issues triager
+tester-prs tester
+reviewer-prs reviewer
+fixer implementer'
+
+# The commits of pull request $2 that role $1 has judged, from the markers in its comments and
+# reviews (contracts/markers.md), one per line. Anyone can write a marker, so only those written with
+# the job's own token count. Needs gh.
+judged_revisions() {
+  local role="$1" pr="$2" repo names old new filter comments reviews
+  repo="$(config_get repo)"
+  names="$role"
+  while read -r old new; do
+    if [ "$new" = "$role" ]; then names+="|$old"; fi
+  done <<<"$renamed_roles"
+  filter='.[] | select(.user.login == "github-actions[bot]") | .body // ""
+    | scan("<!-- *routine:(?:'"$names"') +item:pr#'"$pr"' +rev:([0-9a-f]{12,40}) *-->") | .[0]'
+  comments="$(gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" --jq "$filter")" || return 1
+  reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews?per_page=100" --jq "$filter")" || return 1
+  printf '%s\n' "$comments" "$reviews"
+}
+
+# Is commit $1 one of the (short) revisions in $2?
+is_revision() {
+  local revision
+  while IFS= read -r revision; do
+    if [ -n "$revision" ] && [[ "$1" == "$revision"* ]]; then return 0; fi
+  done <<<"$2"
+  return 1
+}
+
 # Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.
 # Such a setting would be ignored silently, so say what replaces it.
 refuse_old_names() {
@@ -57,13 +90,7 @@ refuse_old_names() {
        [ "$(NAME="$old" yq -r '.models // {} | has(strenv(NAME))' "$cfg")" = true ]; then
       found+=" $old -> $new;"
     fi
-  done <<'NAMES'
-reviewer-scan auditor
-tester-issues triager
-tester-prs tester
-reviewer-prs reviewer
-fixer implementer
-NAMES
+  done <<<"$renamed_roles"
   while read -r old new; do
     if [ "$(NAME="$old" yq -r 'eval("." + strenv(NAME)) != null' "$cfg")" = true ]; then
       found+=" $old -> $new;"

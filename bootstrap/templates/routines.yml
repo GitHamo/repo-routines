@@ -23,6 +23,7 @@ permissions:
   issues: write
   pull-requests: write
   checks: read
+  statuses: read
 
 jobs:
   pick:

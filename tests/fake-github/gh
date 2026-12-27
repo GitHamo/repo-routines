@@ -6,7 +6,8 @@
 #   gh label list|create|edit
 #   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
 #   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments,
-#     issues/N/dependencies/blocked_by, pulls, pulls/N, commits/SHA/check-runs
+#     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews,
+#     commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 # shellcheck disable=SC2016  # $names in single quotes belong to jq
 set -euo pipefail
 : "${FAKE_GITHUB:?The fake gh was called outside a test world}"
@@ -249,14 +250,19 @@ api_command() {
     "issues/$number") filter="(.issues + .pull_requests)[] | $one | rest_any" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
     "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}})" ;;
+    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, user: {login: .author}})" ;;
     "issues/$number/dependencies/blocked_by")
       filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue)" ;;
     commits/*/check-runs)
       filter="[.check_runs[] | select(.sha == \$sha)] | {total_count: length, check_runs: ($page | map({name, status, conclusion, html_url: \"https://github.com/\(\$repo)/runs/\(.name | @uri)\"}))}" ;;
+    commits/*/check-suites)
+      filter="[.check_suites[] | select(.sha == \$sha)] | {total_count: length, check_suites: ($page | map({status, conclusion, app: {slug: .app}}))}" ;;
+    commits/*/status)
+      filter="[.statuses[] | select(.sha == \$sha)] | {total_count: length, statuses: ($page | map({context, state}))}" ;;
     *) unexpected "not known to the fake" ;;
   esac
   local answer sha="${path#commits/}"
-  answer="$(query "$filter" -c --argjson n "${number:-0}" --argjson per_page "$per_page" --arg s "$state_param" --arg l "$labels" --arg sha "${sha%/check-runs}")"
+  answer="$(query "$filter" -c --argjson n "${number:-0}" --argjson per_page "$per_page" --arg s "$state_param" --arg l "$labels" --arg sha "${sha%%/*}")"
   [ -n "$answer" ] || refuse "gh: Not Found (HTTP 404)"
   print . <<<"$answer"
 }

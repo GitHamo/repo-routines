@@ -47,6 +47,18 @@ runs:
         ROLE: ${{ inputs.role }}
       run: bash "$KIT/scripts/read-config.sh"
 
+    - name: Choose the pull requests to judge
+      id: prs
+      if: inputs.role == 'tester' || inputs.role == 'reviewer'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        ROLE: ${{ inputs.role }}
+        NUMBER: ${{ inputs.number }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+      run: bash "$KIT/scripts/prs-to-vet.sh"
+
+    # From here on, count is '0' only when a judging session has no pull request: Claude is not started.
     - name: Set up PHP
       if: steps.cfg.outputs.php != '' && runner.environment == 'github-hosted'
       uses: shivammathur/setup-php@v2
@@ -79,7 +91,7 @@ runs:
         if [ -n "$NODE_VERSION" ]; then need use-node; use-node "$NODE_VERSION"; fi
 
     - name: Install project dependencies
-      if: steps.cfg.outputs.needs_install == 'true'
+      if: steps.cfg.outputs.needs_install == 'true' && steps.prs.outputs.count != '0'
       shell: bash
       env:
         KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
@@ -93,6 +105,7 @@ runs:
         KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
         ROLE: ${{ inputs.role }}
         NUMBER: ${{ inputs.number }}
+        PULL_REQUESTS: ${{ steps.prs.outputs.prs }}
       run: |
         prompt_file="$RUNNER_TEMP/routine-prompt.md"
         bash "$KIT/scripts/build-prompt.sh" > "$prompt_file"
@@ -106,7 +119,7 @@ runs:
         echo "Claude args: $args"
 
     - name: Run Claude Code
-      if: steps.cfg.outputs.run_claude == 'true' && inputs.claude_code_oauth_token != ''
+      if: steps.cfg.outputs.run_claude == 'true' && steps.prs.outputs.count != '0' && inputs.claude_code_oauth_token != ''
       uses: anthropics/claude-code-action@v1
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -118,7 +131,7 @@ runs:
         display_report: ${{ steps.cfg.outputs.display_report }}
 
     - name: Run Claude Code with this runner's own login
-      if: steps.cfg.outputs.run_claude == 'true' && inputs.claude_code_oauth_token == ''
+      if: steps.cfg.outputs.run_claude == 'true' && steps.prs.outputs.count != '0' && inputs.claude_code_oauth_token == ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
