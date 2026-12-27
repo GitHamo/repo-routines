@@ -1,5 +1,25 @@
 # Changelog
 
+## v4.0.0 (not released yet)
+
+Breaking: role and label names changed. A run and the label sync stop with an error that names the
+replacement when a project still uses an old name in `roles_enabled`, `models:`, `labels:` or
+`.routines/overrides/`.
+
+- `fixer` is now **implementer**, with the same permissions. Markers written under all earlier role
+  names still count.
+- `labels.verified` is now `labels.ready`: triage is finished, whether you or the triager finished it.
+  Its default name is `ready`; the label sync renames an existing `verified`. A project that uses its
+  own label, such as `ready-for-agent`, maps it here.
+- `labels.todo` is replaced by `labels.shortlist`, a separate, optional label that only you set: ready
+  issues to pick before all others. Set it to `""` for no shortlist. The planner no longer fills a
+  queue, and `limits.todo_wip` is gone. Add the ready label to open issues that carry `todo` or
+  `in-progress`: v3 removed `verified` from them.
+- `labels.human` is split. `labels.needs_decision` means that a question waits for you;
+  `labels.ready_for_human` means that a human does the work, and every role skips the issue.
+- New label `labels.ready_to_merge` for finished pull requests. No role sets it.
+- The label sync no longer fails on existing labels in Git Bash on Windows.
+
 ## v3.0.0
 
 Breaking: projects must move `uses:` from `v2` to `v3` and use the new role names.

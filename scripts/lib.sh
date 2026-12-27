@@ -44,3 +44,33 @@ render() {
   done < <(grep -oE '\{\{[a-z_][a-z0-9_.]*\}\}' <<<"$text" | sort -u | tr -d '{}')
   printf '%s\n' "$text"
 }
+
+# Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.
+# Such a setting would be ignored silently, so say what replaces it.
+refuse_old_names() {
+  local cfg="$1" found="" old new
+  while read -r old new; do
+    if [ -f ".routines/overrides/$old.md" ] ||
+       [ "$(NAME="$old" yq -r '((.roles_enabled // []) + ((.models // {}) | keys)) | any_c(. == strenv(NAME))' "$cfg")" = true ]; then
+      found+=" $old -> $new;"
+    fi
+  done <<'NAMES'
+reviewer-scan auditor
+tester-issues triager
+tester-prs tester
+reviewer-prs reviewer
+fixer implementer
+NAMES
+  while read -r old new; do
+    if [ "$(NAME="$old" yq -r '.labels | has(strenv(NAME))' "$cfg")" = true ]; then
+      found+=" labels.$old -> $new;"
+    fi
+  done <<'NAMES'
+verified labels.ready
+todo labels.shortlist, or labels.ready if that label means that triage is finished
+human labels.needs_decision for questions to you, labels.ready_for_human for work a human does
+NAMES
+  [ -n "$found" ] || return 0
+  echo "::error::Names changed in the kit. Update .routines/config.yml (roles_enabled, models, labels) and .routines/overrides/:$found"
+  return 1
+}

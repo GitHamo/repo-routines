@@ -18,19 +18,21 @@ commands:                     # each must be ONE command (no && chains) except i
   prepare: ""                 # run by the engine after install
   test: ""
   test_js: ""
-  build: ""                   # ONE command that builds the assets (e.g. npm run build); triager, tester and fixer
-  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); triager, tester and fixer
+  build: ""                   # ONE command that builds the assets (e.g. npm run build); triager, tester and implementer
+  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); triager, tester and implementer
   static: ""
   audit: ""
 
 labels:                       # role vocabulary -> label names in this repo
   needs_triage: needs-triage
   needs_info: needs-info
-  verified: verified
-  todo: todo
+  ready: ready                # triage is finished, whether you or the triager finished it
+  shortlist: shortlist        # optional: ready issues you want picked first; "" = no shortlist
   in_progress: in-progress
   blocked: blocked
-  human: needs-decision       # waits for your decision (was needs-human)
+  needs_decision: needs-decision    # a question waits for you
+  ready_for_human: ready-for-human  # a human does this work; every role skips it
+  ready_to_merge: ready-to-merge    # a finished pull request; set only by a kit script
   wontfix: wontfix
   size_s: "size:S"
   size_m: "size:M"
@@ -47,12 +49,11 @@ labels:                       # role vocabulary -> label names in this repo
 
 limits:                       # a project may lower these; roles never exceed policy limits
   items_per_run: 5
-  todo_wip: 3
   auditor_new_issues: 10      # most new issues per auditor run, however many are already open
   triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
   stale_branch_days: 14
 
-roles_enabled: [auditor, triager, planner, fixer, tester, reviewer, cleaner]
+roles_enabled: [auditor, triager, planner, implementer, tester, reviewer, cleaner]
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
@@ -63,7 +64,7 @@ models:
   auditor: sonnet
   triager: sonnet
   planner: haiku
-  fixer: sonnet
+  implementer: sonnet
   tester: sonnet
   reviewer: sonnet
   cleaner: haiku

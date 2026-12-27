@@ -1,7 +1,7 @@
-role: fixer
-summary: Takes one Todo issue (or one PR with open feedback) and commits one focused change. The only role that writes code. It never pushes; a kit step after the run pushes the branch and opens the PR.
+role: implementer
+summary: Takes one ready issue (or one PR with open feedback) and commits one focused change. The only role that writes code. It never pushes; a kit step after the run pushes the branch and opens the PR.
 
-github:                     # must match the fixer job in run-role.yml
+github:                     # must match the implementer job in run-role.yml
   contents: write
   issues: write
   pull-requests: write
@@ -18,7 +18,7 @@ claude:
     - Write
     - Grep
     - Glob
-    - Agent                                  # optional implementer sub-agent
+    - Agent                                  # optional sub-agent
     - Bash(git status)
     - Bash(git diff *)
     - Bash(git log *)
@@ -58,4 +58,4 @@ claude:
 
 limits:
   max_items: 1               # one issue or one PR per run
-may_set_labels: [in_progress, todo, human]
+may_set_labels: [in_progress, needs_decision]

@@ -1,7 +1,7 @@
 # repo-routines
 
 Shared, versioned routines that keep a GitHub repository moving on a schedule: verify issues,
-plan work, fix one issue at a time, test and review pull requests, and clean up branches.
+plan work, resolve one issue at a time, test and review pull requests, and clean up branches.
 
 Each project runs its **own** copy on its **own** schedule with its **own** tokens. Projects
 never share a run, and the shared instructions are never copied into a project: they are
@@ -16,9 +16,9 @@ subscription token from `claude setup-token`. Nothing is scheduled inside Claude
 | Role | Does | GitHub access |
 |---|---|---|
 | `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
-| `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `verified` / `needs-info` | read code, write issues |
-| `planner` | Sizes, records blockers, fills `todo` within a WIP limit | write issues |
-| `fixer` | One Todo issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
+| `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `ready` / `needs-info` | read code, write issues |
+| `planner` | Sizes ready issues and records blockers | write issues |
+| `implementer` | One ready issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
 | `tester` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
 | `cleaner` | Lists every branch already merged into the base or a protected branch, with a delete link. Deletes stale `claude/` branches only when `cleaner.delete` is true | write code (branch deletion) |
@@ -159,10 +159,10 @@ GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` togeth
 
 - GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
   60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
-- The fixer never pushes itself: `scripts/deliver.sh` runs after it, pushes the branch it is on (only
+- The implementer never pushes itself: `scripts/deliver.sh` runs after it, pushes the branch it is on (only
   under `branch_prefix`, never forced) and opens the PR from `.routines-out/pr.md`. That keeps the
-  fixer working where `git push` needs an approval nobody can give.
-- Pushes made with the built-in Actions token don't start other workflows, so the fixer's PRs only
+  implementer working where `git push` needs an approval nobody can give.
+- Pushes made with the built-in Actions token don't start other workflows, so the implementer's PRs only
   trigger CI when the project sets `ROUTINES_GH_TOKEN`.
 - Tool rules in policies stop Claude's commands; branch rulesets on the project are what truly
   protect the base and release branches.

@@ -1,5 +1,5 @@
 role: planner
-summary: Sizes verified issues, records blockers, and moves the next few into Todo within the WIP limit. Never touches code.
+summary: Sizes ready issues and records what blocks them. Never touches code.
 
 github:                     # must match the planner job in run-role.yml
   contents: read
@@ -31,4 +31,4 @@ claude:
 
 limits:
   max_items: 10
-may_set_labels: [size_s, size_m, size_l, blocked, todo, human]
+may_set_labels: [size_s, size_m, size_l, blocked, needs_decision]

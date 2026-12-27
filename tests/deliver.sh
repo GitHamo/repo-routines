@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Delivery: what scripts/deliver.sh pushes and opens after a fixer session.
+# Delivery: what scripts/deliver.sh pushes and opens after an implementer session.
 # Sourced by scripts/selftest.sh.
 # shellcheck disable=SC2016,SC2154,SC2317,SC2329  # checks are eval'd strings; world.sh sets project
 
@@ -7,7 +7,7 @@ pr_text() { mkdir -p "$project/.routines-out"; printf '%s\n' "$@" > "$project/.r
 nothing_delivered() { [ -z "$(pushed_branches)" ] && [ -z "$(github_changes)" ]; }
 
 echo "== delivery: new work branch"
-new_world fixer
+new_world implementer
 commit_on claude/5-totals "Fix totals"
 pr_text "# Fix the totals" "" "Closes #5"
 run_kit deliver.sh
@@ -19,7 +19,7 @@ check "it goes from the work branch into the base branch" 'github_changes | jq -
 check "title gets the prefix, body is the rest" 'github_changes | jq -e ".title == \"Routine fix: Fix the totals\" and (.body | test(\"^\\\\s*Closes #5\\\\s*$\"))" > /dev/null'
 
 echo "== delivery: more commits for an open pull request"
-new_world fixer
+new_world implementer
 commit_on claude/5-totals "Fix totals"
 git -C "$project" push --quiet origin claude/5-totals
 given_github <<'YAML'
@@ -38,7 +38,7 @@ run_kit deliver.sh
 check "without new commits nothing is delivered" '[ "$status" = 0 ] && nothing_delivered'
 
 echo "== delivery: no done file"
-new_world fixer
+new_world implementer
 commit_on claude/5-totals "Half a fix"
 run_kit deliver.sh
 check "nothing is delivered without the file" '[ "$status" = 0 ] && nothing_delivered'
@@ -48,7 +48,7 @@ run_kit deliver.sh
 check "nothing is delivered with an empty file" '[ "$status" = 0 ] && nothing_delivered'
 
 echo "== delivery: branches it refuses"
-new_world fixer
+new_world implementer
 pr_text "Fix the totals" "Closes #5"
 commit_on develop "Straight to the base branch"
 run_kit deliver.sh
@@ -61,7 +61,7 @@ run_kit deliver.sh
 check "a commit on no branch is not pushed, without an error" '[ "$status" = 0 ] && nothing_delivered'
 
 echo "== delivery: never forces"
-new_world fixer
+new_world implementer
 commit_on claude/5-totals "Fix totals"
 git -C "$project" push --quiet origin claude/5-totals
 human_pushes claude/5-totals "Human fix"

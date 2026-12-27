@@ -1,5 +1,5 @@
 role: triager
-summary: Sorts new issues (type, duplicate, or a question for you), then reproduces them on the base branch and marks each verified or needs-info. May write throwaway tests locally; never commits.
+summary: Sorts new issues (type, duplicate, or a question for you), then reproduces them on the base branch and marks each ready or needs-info. May write throwaway tests locally; never commits.
 
 github:                     # must match the triager job in run-role.yml
   contents: read
@@ -55,4 +55,4 @@ claude:
 limits:
   max_sorted: 15             # part 1; lowered further by config limits.triage_per_run
   max_items: 5               # part 2; lowered further by config limits.items_per_run
-may_set_labels: [type_bug, type_feature, type_chore, duplicate, human, verified, needs_info]
+may_set_labels: [type_bug, type_feature, type_chore, duplicate, needs_decision, ready, needs_info]

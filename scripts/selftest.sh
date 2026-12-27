@@ -2,9 +2,9 @@
 # Builds the config, prompt and Claude args for every role against tests/fixtures
 # and checks the results, then runs the kit's scripts against a fake GitHub and a local git
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
-# Usage: selftest.sh [part...]   Parts: a role name, config-names, fake-github, delivery. Default: all.
+# Usage: selftest.sh [part...]   Parts: a role name, config-names, fake-github, labels, delivery. Default: all.
 # Needs git, jq and mikefarah yq v4.
-# shellcheck disable=SC2001,SC2016,SC2031,SC2034  # checks are eval'd strings that use variables set in the loop
+# shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export KIT
@@ -16,7 +16,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names fake-github delivery " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names fake-github labels delivery " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -58,6 +58,9 @@ for policy in "$KIT"/policies/*.yml; do
   check "prompt includes contracts" 'grep -q "## Contract: labels" <<<"$prompt"'
   check "prompt includes project doc" 'grep -q "Controllers stay thin" <<<"$prompt"'
   check "missing doc skipped" '! grep -q "docs/missing.md" <<<"$(grep "^## Project doc" <<<"$prompt")"'
+  check "every role skips issues a human does" 'grep -qF "Every role skips an issue with \`ready-for-human\`" <<<"$prompt"'
+  check "a question for the owner is another label" 'grep -qF "| \`needs-decision\` |" <<<"$prompt"'
+  check "markers under all earlier role names count" '[ "$(grep -cxE "\| \`(reviewer-scan\` \| \`auditor|tester-issues\` \| \`triager|tester-prs\` \| \`tester|reviewer-prs\` \| \`reviewer|fixer\` \| \`implementer)\` \|" <<<"$prompt")" = 5 ]'
   check "label mapped in prompt" 'grep -q "ready-for-agent" <<<"$prompt"'
   check "no raw placeholders in prompt" '! grep -qE "\{\{[a-z_.]+\}\}" <<<"$prompt"'
   check "no raw placeholders in args" '! grep -qE "\{\{" <<<"$args"'
@@ -75,14 +78,14 @@ for policy in "$KIT"/policies/*.yml; do
     *) check "no open toolchain" '! grep -qE "\"Bash\((npm|npx|node|php) \*\)" <<<"$args"' ;;
   esac
   case "$ROLE" in
-    triager|tester|fixer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
+    triager|tester|implementer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
   esac
 
-  if [ "$ROLE" = fixer ]; then
-    check "fixer override included" 'grep -q "Fixture override" <<<"$prompt"'
+  if [ "$ROLE" = implementer ]; then
+    check "implementer override included" 'grep -q "Fixture override" <<<"$prompt"'
     check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'
-    check "fixer cannot push or open PRs" '! grep -qF "\"Bash(git push origin claude" <<<"$args" && grep -qF -- "--disallowedTools" <<<"$args"'
-    check "fixer test command filled" 'grep -qF "Bash(./vendor/bin/phpunit -c phpunit.xml *)" <<<"$args"'
+    check "implementer cannot push or open PRs" '! grep -qF "\"Bash(git push origin claude" <<<"$args" && grep -qF -- "--disallowedTools" <<<"$args"'
+    check "implementer test command filled" 'grep -qF "Bash(./vendor/bin/phpunit -c phpunit.xml *)" <<<"$args"'
     check "unset static command dropped" '! grep -q "(not configured)" <<<"$args" && grep -q "commands.static" "$work/notices"'
   else
     check "no other role's override" '! grep -q "Fixture override" <<<"$prompt"'
@@ -98,19 +101,31 @@ yq '.roles_enabled = ["tester-extra"]' .routines/config.yml > "$work/partial.yml
 : > "$work/out"
 run_config "$work/partial.yml" > /dev/null
 check "a role is enabled only by its exact name" 'grep -qx "enabled=false" "$work/out"'
-yq '.roles_enabled += ["tester-prs"]' .routines/config.yml > "$work/old-enabled.yml"
-check "old name in roles_enabled stops the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && grep -qF "tester-prs -> tester" "$work/msg"'
-yq '.models["reviewer-prs"] = "opus"' .routines/config.yml > "$work/old-model.yml"
-check "old name in models stops the run" '! run_config "$work/old-model.yml" > "$work/msg" && grep -qF "reviewer-prs -> reviewer" "$work/msg"'
-: > .routines/overrides/tester-issues.md
-check "old override file stops the run" '! run_config .routines/config.yml > "$work/msg" && grep -qF "tester-issues -> triager" "$work/msg"'
-rm .routines/overrides/tester-issues.md
+old_names="reviewer-scan tester-issues tester-prs reviewer-prs fixer"
+# Every old name is in the message with its replacement.
+names_replacements() {
+  local pair
+  for pair in "reviewer-scan -> auditor" "tester-issues -> triager" "tester-prs -> tester" "reviewer-prs -> reviewer" "fixer -> implementer"; do
+    grep -qF " $pair;" "$work/msg" || return 1
+  done
+}
+NAMES="$old_names" yq '.roles_enabled += (strenv(NAMES) | split(" "))' .routines/config.yml > "$work/old-enabled.yml"
+check "old names in roles_enabled stop the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && names_replacements'
+NAMES="$old_names" yq '.models = (strenv(NAMES) | split(" ") | map({"key": ., "value": "opus"}) | from_entries)' .routines/config.yml > "$work/old-model.yml"
+check "old names in models stop the run" '! run_config "$work/old-model.yml" > "$work/msg" && names_replacements'
+for name in $old_names; do : > ".routines/overrides/$name.md"; done
+check "old override files stop the run" '! run_config .routines/config.yml > "$work/msg" && names_replacements'
+for name in $old_names; do rm ".routines/overrides/$name.md"; done
+yq '.labels += {"verified": "a", "todo": "b", "human": "c"}' .routines/config.yml > "$work/old-labels.yml"
+check "old label settings stop the run" '! run_config "$work/old-labels.yml" > "$work/msg" && grep -qF "labels.verified -> labels.ready;" "$work/msg" && grep -qF "labels.todo -> labels.shortlist" "$work/msg" && grep -qF "labels.human -> labels.needs_decision" "$work/msg"'
 fi
 
 # shellcheck source-path=SCRIPTDIR source=../tests/world.sh
 source "$KIT/tests/world.sh"
 # shellcheck source-path=SCRIPTDIR source=../tests/fake-github.sh
 if wanted fake-github; then source "$KIT/tests/fake-github.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/labels.sh
+if wanted labels; then source "$KIT/tests/labels.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/deliver.sh
 if wanted delivery; then source "$KIT/tests/deliver.sh"; fi
 

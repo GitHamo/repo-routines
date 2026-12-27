@@ -26,8 +26,7 @@
 export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export PATH="$KIT/tests/fake-github:$PATH"
 [ "$(command -v gh)" = "$KIT/tests/fake-github/gh" ] || { echo "The fake gh is not executable; refusing to use the real one." >&2; exit 1; }
-# The same locale everywhere. Without one, `grep -iF` (sync-labels.sh) crashes in Git Bash.
-export LC_ALL=C.UTF-8
+
 # jq for Windows ends lines with CR LF.
 jq() { command jq "$@" | tr -d '\r'; }
 
@@ -37,7 +36,7 @@ world="" remote="" project=""
 new_world() {
   world="$(mktemp -d "$work/world.XXXXXX")"
   remote="$world/remote.git" project="$world/project"
-  export FAKE_GITHUB="$world/github"
+  export FAKE_GITHUB="$world/github" FAKE_GITHUB_REMOTE="$remote"
   mkdir "$FAKE_GITHUB" "$world/tmp"
   : > "$FAKE_GITHUB/changes"
   : > "$FAKE_GITHUB/unexpected"
@@ -95,7 +94,7 @@ run_kit() {
   output="$(
     cd "$project" || exit 1
     while IFS= read -r line; do export "${line?}"; done < "$world/env"
-    export RUNNER_TEMP="$world/tmp" GH_TOKEN=fake FAKE_GITHUB_REMOTE="$remote"
+    export RUNNER_TEMP="$world/tmp" GH_TOKEN=fake
     bash "$KIT/scripts/$1" "${@:2}" 2>&1
   )" || status=$?
   # Also catches a call whose failure the script swallowed.

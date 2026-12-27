@@ -17,19 +17,7 @@ cfg="$(routines_config)"
 echo "ROUTINES_CONFIG=$cfg" >> "${GITHUB_ENV:-/dev/null}"
 export ROUTINES_CONFIG="$cfg"
 
-# Names from before v3.0.0 would be ignored silently, so stop and say what to change.
-old=""
-for pair in tester-issues:triager tester-prs:tester reviewer-prs:reviewer; do
-  name="${pair%%:*}"
-  if [ -f ".routines/overrides/$name.md" ] ||
-     [ "$(NAME="$name" yq -r '((.roles_enabled // []) + ((.models // {}) | keys)) | any_c(. == strenv(NAME))' "$cfg")" = true ]; then
-    old+=" $name -> ${pair#*:};"
-  fi
-done
-if [ -n "$old" ]; then
-  echo "::error::Role names changed in kit v3. Update roles_enabled, models and .routines/overrides/:$old"
-  exit 1
-fi
+refuse_old_names "$cfg" || exit 1
 
 enabled="$(ROLE="$ROLE" yq -r '(.roles_enabled // []) | any_c(. == strenv(ROLE))' "$cfg")"
 

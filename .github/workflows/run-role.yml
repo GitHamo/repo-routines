@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: auditor, triager, planner, fixer, tester, reviewer, cleaner, or labels (create the routine labels)"
+        description: "Role to run: auditor, triager, planner, implementer, tester, reviewer, cleaner, or labels (create the routine labels)"
         required: true
         type: string
       kit_version:
@@ -34,7 +34,7 @@ on:
         description: "From `claude setup-token`. Not needed on a self-hosted runner where claude is signed in."
         required: false
       ROUTINES_GH_TOKEN:
-        description: "Optional fine-grained PAT for this repo. Needed for the fixer so its PRs trigger CI."
+        description: "Optional fine-grained PAT for this repo. Needed for the implementer so its PRs trigger CI."
         required: false
       PRIVATE_PACKAGES_TOKEN:
         description: "Optional GitHub token used by Composer/npm to install private packages"
@@ -53,7 +53,7 @@ jobs:
           ROLE: ${{ inputs.role }}
         run: |
           case "$ROLE" in
-            auditor|triager|planner|fixer|tester|reviewer|cleaner|labels) echo "Role: $ROLE" ;;
+            auditor|triager|planner|implementer|tester|reviewer|cleaner|labels) echo "Role: $ROLE" ;;
             *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
           esac
 
@@ -164,9 +164,9 @@ jobs:
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  fixer:
+  implementer:
     needs: check-role
-    if: inputs.role == 'fixer'
+    if: inputs.role == 'implementer'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 90
     permissions:
@@ -176,7 +176,7 @@ jobs:
       checks: read
     steps:
       # Pushes made with the built-in token do not trigger other workflows (CI),
-      # so the fixer prefers ROUTINES_GH_TOKEN when the project provides it.
+      # so the implementer prefers ROUTINES_GH_TOKEN when the project provides it.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -190,7 +190,7 @@ jobs:
           persist-credentials: false
       - uses: ./.routines-kit/.github/actions/run-role
         with:
-          role: fixer
+          role: implementer
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}

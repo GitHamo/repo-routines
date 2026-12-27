@@ -147,10 +147,10 @@ runs:
         DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
       run: bash "$KIT/scripts/merged-branches.sh"
 
-    # The fixer cannot push (the host asks for approval on pushes and nobody is there to give it).
+    # The implementer cannot push (the host asks for approval on pushes and nobody is there to give it).
     # Claude commits; this step pushes a branch under branch_prefix and opens the PR.
-    - name: Deliver the fixer's work
-      if: ${{ !cancelled() && inputs.role == 'fixer' && steps.cfg.outputs.enabled == 'true' }}
+    - name: Deliver the implementer's work
+      if: ${{ !cancelled() && inputs.role == 'implementer' && steps.cfg.outputs.enabled == 'true' }}
       shell: bash
       env:
         KIT: ${{ github.workspace }}/${{ inputs.kit_path }}

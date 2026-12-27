@@ -15,14 +15,15 @@ commands:
   prepare: ""             # e.g. cp .env.testing .env && php artisan key:generate
   test: ""                # ONE command, e.g. ./vendor/bin/phpunit
   test_js: ""
-  build: ""               # ONE command that builds the assets, e.g. npm run build (triager, tester and fixer)
-  browser: ""             # ONE command for browser tests, e.g. npx playwright test (triager, tester and fixer)
+  build: ""               # ONE command that builds the assets, e.g. npm run build (triager, tester and implementer)
+  browser: ""             # ONE command for browser tests, e.g. npx playwright test (triager, tester and implementer)
   static: ""
   audit: ""               # e.g. composer audit
 
 # Map role vocabulary to labels this repo already uses (optional):
 # labels:
-#   verified: ready-for-agent
+#   ready: ready-for-agent      # triage is finished, whoever finished it
+#   shortlist: ""               # no shortlist
 
 docs: [AGENTS.md]
 

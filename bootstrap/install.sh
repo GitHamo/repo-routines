@@ -57,7 +57,7 @@ Done. Next steps (you do these yourself):
      gh secret set CLAUDE_CODE_OAUTH_TOKEN
 
 3. Recommended: a fine-grained token for this repo only (Contents, Issues, Pull requests:
-   read and write) so the fixer's PRs trigger your CI:
+   read and write) so the implementer's PRs trigger your CI:
      gh secret set ROUTINES_GH_TOKEN
 
 4. If the project installs private packages, add a read-only token for them:

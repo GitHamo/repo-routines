@@ -7,24 +7,30 @@ rename a label that your role does not own. Names below are this repository's ac
 ## Issue flow
 
 `Backlog` (open issue with none of the state labels below)
-→ one type label, `{{labels.duplicate}}` or `{{labels.human}}` (triager)
-→ `{{labels.verified}}` or `{{labels.needs_info}}` (triager)
-→ `{{labels.todo}}` (planner)
-→ `{{labels.in_progress}}` (fixer, while its PR is being made)
+→ one type label, `{{labels.duplicate}}` or `{{labels.needs_decision}}` (triager)
+→ `{{labels.ready}}` or `{{labels.needs_info}}` (triager)
+→ `{{labels.in_progress}}` (implementer, while its PR is being made)
 → closed by a merged PR (only a human merges).
+
+A human may add `{{labels.ready}}` at any point, also to an issue without a type label. The issue is
+then ready: do not triage it again, and do not ask who added the label.
+
+Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
+or work on it, whatever other labels it has. A pull request made for it is handled like any other.
 
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
-| `{{labels.needs_triage}}` | Opened by a routine, not yet verified by triager | auditor | triager |
+| `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor | triager |
 | `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager | a human |
 | `{{labels.duplicate}}` | Same as another issue; a comment names it. Nothing runs on it | triager | a human (who also closes it) |
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | triager | triager, when the issue was updated and now verifies |
-| `{{labels.verified}}` | Reproduced or confirmed on the base branch, clear and focused | triager | triager, if it stops reproducing |
+| `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate | planner | planner |
 | `{{labels.blocked}}` | Depends on an open issue; a comment names it | planner | planner, once the blocker is closed |
-| `{{labels.human}}` | Waits for your decision (is it wanted, what exactly, how to split it); a comment asks the question | triager, planner, fixer | a human |
-| `{{labels.todo}}` | Ready for the fixer; planner keeps at most `limits.todo_wip` of these | planner; fixer when it releases a claim | fixer, when it adds in-progress |
-| `{{labels.in_progress}}` | Claimed by a fixer run; a PR exists or is being made | fixer | fixer (stale claim with no branch/PR after 2 days) |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner, implementer | a human |
+| `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
+| `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
+| `{{labels.in_progress}}` | Claimed by an implementer run; a PR exists or is being made | implementer | implementer, when it gives the issue up (also a stale claim with no branch/PR after 2 days) |
 | `{{labels.source_auditor}}` | Opened by auditor | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |
 
@@ -36,9 +42,9 @@ rename a label that your role does not own. Names below are this repository's ac
 | `{{labels.test_failed}}` | Does not resolve the issue, or breaks tests; a comment explains | tester | tester, after new commits |
 | `{{labels.review_ok}}` | Diff is correct, safe, in scope and follows project rules | reviewer | reviewer, after new commits |
 | `{{labels.review_changes}}` | Changes requested in a review comment | reviewer | reviewer, after new commits |
+| `{{labels.ready_to_merge}}` | Finished: not a draft, no conflicts, CI green, tester and reviewer passed on the latest commit | a kit script; never a role | a kit script; never a role |
 
-A PR is ready for a human when it has both `{{labels.test_passed}}` and `{{labels.review_ok}}`.
-The fixer works on PRs labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, and on
+The implementer works on PRs labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, and on
 unanswered human comments, before it starts any new issue.
 
 ## Human-only actions

@@ -2,11 +2,13 @@
 # Keys match `labels:` in defaults.yml; the name comes from the project's merged config.
 needs_triage:   { color: "ededed", description: "Opened by a routine; not yet verified" }
 needs_info:     { color: "d876e3", description: "Cannot be verified as written; see comment" }
-verified:       { color: "0e8a16", description: "Confirmed on the base branch by triager" }
-todo:           { color: "1d76db", description: "Ready for the fixer (planner keeps this short)" }
-in_progress:    { color: "fbca04", description: "Claimed by a fixer run" }
+ready:          { color: "0e8a16", description: "Triage is finished; can be picked", renamed_from: verified }
+shortlist:      { color: "1d76db", description: "Ready issue to pick before all others (human only)" }
+in_progress:    { color: "fbca04", description: "Claimed by an implementer run" }
 blocked:        { color: "b60205", description: "Waits on another issue; see comment" }
-human:          { color: "5319e7", description: "Waits for your decision; see comment", renamed_from: needs-human }
+needs_decision: { color: "5319e7", description: "A question waits for you; see comment", renamed_from: needs-human }
+ready_for_human: { color: "006b75", description: "A human does this work; routines skip it (human only)" }
+ready_to_merge: { color: "0e8a16", description: "Finished: tested, reviewed, CI green, no conflicts (set by a script)" }
 wontfix:        { color: "ffffff", description: "Will not be done (human only)" }
 size_s:         { color: "c2e0c6", description: "Small effort" }
 size_m:         { color: "fef2c0", description: "Medium effort" }

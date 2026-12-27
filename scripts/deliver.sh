@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixer delivery. Claude only commits; this script, outside Claude's control, pushes the branch
+# Implementer delivery. Claude only commits; this script, outside Claude's control, pushes the branch
 # and opens the PR. Delivers nothing unless Claude wrote .routines-out/pr.md (its "done" signal).
 # Pushes only a branch under branch_prefix, never forced, never the base branch.
 # Needs: KIT, a checkout with credentials that can push, GH_TOKEN for gh.
@@ -15,7 +15,7 @@ title_prefix="$(config_get pr_title_prefix)"
 [ -n "$prefix" ] && [ -n "$base" ] || { echo "::error::branch_prefix and base_branch must be set"; exit 1; }
 
 if [ ! -s "$out_file" ]; then
-  echo "::notice::Fixer wrote no $out_file: nothing delivered."
+  echo "::notice::The implementer wrote no $out_file: nothing delivered."
   exit 0
 fi
 

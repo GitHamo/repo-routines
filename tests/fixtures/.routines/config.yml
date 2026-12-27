@@ -18,10 +18,9 @@ commands:
   # static intentionally left empty: tools using it must be dropped
 
 labels:
-  verified: ready-for-agent
-  human: ready-for-human
+  ready: ready-for-agent
 
-roles_enabled: [auditor, triager, planner, fixer, tester, reviewer]   # cleaner off
+roles_enabled: [auditor, triager, planner, implementer, tester, reviewer]   # cleaner off
 
 models:
   planner: sonnet              # a project override
