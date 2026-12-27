@@ -149,8 +149,8 @@ scripts/selftest.sh delivery fake-github   # only some parts; a role name is als
 ```
 
 A test of a script describes GitHub in YAML, runs the script and reads back what it changed; see
-`tests/world.sh` and `tests/deliver.sh`. The fake `gh` knows only the calls the kit's tests need: any
-other call fails the test, so add it to `tests/fake-github/gh` when a script starts to use it.
+`tests/world.sh` and `tests/deliver.sh`. The fake `gh` knows only the calls listed at its top:
+any other call fails the test, so add it to `tests/fake-github/gh` when a script starts to use it.
 
 Both run in `kit-ci.yml`, together with actionlint and shellcheck. When you change a role's
 GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` together.

@@ -32,6 +32,10 @@ check "blocking links with their state" '[ "$(gh api "$repo_api/issues/3/depende
 check "comments, both ways to read them" '[ "$(gh issue view 3 --json comments --jq ".comments[0].author.login")" = ann ] && [ "$(gh api "$repo_api/issues/3/comments" --jq ".[].body")" = "Still happens" ]'
 run_kit pr-checks.sh 4
 check "check results of the pull request's latest commit" 'grep -q "^head $(remote_sha develop) " <<<"$output" && grep -q "^completed.failure.tests" <<<"$output" && grep -q "^in_progress.-.lint" <<<"$output"'
+old_sha="$(remote_sha develop)"
+human_pushes develop "Another commit"
+check "a new commit has no check results yet, the old one keeps them" '[ "$(for sha in "$(remote_sha develop)" "$old_sha"; do gh api "$repo_api/commits/$sha/check-runs" --jq .total_count; done | paste -sd " ")" = "0 2" ]'
+check "only a single pull request says if it is mergeable" '[ "$(gh api "$repo_api/pulls/4" --jq .mergeable) $(gh api "$repo_api/pulls" --jq ".[0] | has(\"mergeable\")")" = "true false" ]'
 
 echo "== fake GitHub: changes"
 run_kit sync-labels.sh

@@ -118,7 +118,7 @@ next_number() { jq '[(.issues, .pull_requests)[].number] | max // 0 | . + 1' "$s
 
 # Issues and pull requests share these. $1: issue or pr, $2: where the state keeps them.
 item_command() {
-  local kind="$1" list="$2" action="$3" path=issues found number text details
+  local kind="$1" list="$2" action="$3" path=issues branch open_pr found number text details
   [ "$kind" = issue ] || path=pull
   shift 3
   case "$action" in
@@ -140,11 +140,11 @@ item_command() {
       text="$(body)"
       labels_exist "${opt[--label]:-}"
       if [ "$kind" = pr ]; then
-        for found in "${opt[--base]}" "${opt[--head]}"; do
-          jq -en --arg b "$found" --argjson all "$branches" '$all | has($b)' > /dev/null || refuse "pull request create failed: no branch '$found' on the remote"
+        for branch in "${opt[--base]}" "${opt[--head]}"; do
+          jq -en --arg b "$branch" --argjson all "$branches" '$all | has($b)' > /dev/null || refuse "pull request create failed: no branch '$branch' on the remote"
         done
-        found="$(query '.pull_requests[] | select(.state == "open" and .head == $h and .base == $b) | .number' -r --arg h "${opt[--head]}" --arg b "${opt[--base]}")"
-        [ -z "$found" ] || refuse "a pull request for branch \"${opt[--head]}\" into branch \"${opt[--base]}\" already exists"
+        open_pr="$(query '.pull_requests[] | select(.state == "open" and .head == $h and .base == $b) | .number' -r --arg h "${opt[--head]}" --arg b "${opt[--base]}")"
+        [ -z "$open_pr" ] || refuse "a pull request for branch \"${opt[--head]}\" into branch \"${opt[--base]}\" already exists"
       fi
       number="$(next_number)"
       details="$(jq -nc --argjson n "$number" --arg t "${opt[--title]}" --arg b "$text" --arg l "${opt[--label]:-}" \
@@ -153,7 +153,7 @@ item_command() {
         details="$(jq -c --arg h "${opt[--head]}" --arg b "${opt[--base]}" --argjson d "${opt[--draft]:-false}" \
           '. + {head: $h, base: $b, draft: $d}' <<<"$details")"
         change "pr create" "$details" '.pull_requests += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
-          comments: [], fork: false, merged_at: null, mergeable: true, sha: null, checks: []} + $c]'
+          comments: [], fork: false, merged_at: null, mergeable: true, sha: null} + $c]'
       else
         change "issue create" "$details" '.issues += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
           comments: [], blocked_by: []} + $c]'
@@ -245,14 +245,14 @@ api_command() {
   if [ "${opt[--paginate]:-}" = true ]; then page=.; fi
   case "$path" in
     issues) filter=".issues + .pull_requests | map(select(in_state(\$s) and ((\$l | split(\",\")) - .labels == []))) | newest_first | $page | map(rest_any)" ;;
-    pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr)" ;;
+    pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr | del(.mergeable))" ;;
     "issues/$number") filter="(.issues + .pull_requests)[] | $one | rest_any" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
     "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}})" ;;
     "issues/$number/dependencies/blocked_by")
       filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue)" ;;
     commits/*/check-runs)
-      filter="[.pull_requests[] | select(sha == \$sha) | .checks[]] | {total_count: length, check_runs: ($page | map(. + {html_url: \"https://github.com/\(\$repo)/runs/\(.name | @uri)\"}))}" ;;
+      filter="[.check_runs[] | select(.sha == \$sha)] | {total_count: length, check_runs: ($page | map({name, status, conclusion, html_url: \"https://github.com/\(\$repo)/runs/\(.name | @uri)\"}))}" ;;
     *) unexpected "not known to the fake" ;;
   esac
   local answer sha="${path#commits/}"

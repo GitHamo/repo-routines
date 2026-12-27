@@ -16,7 +16,8 @@
 #   pull_requests:              # as an issue without blocked_by, and also:
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }] }
-# A pull request's sha is the tip of its head branch on the remote unless it is given.
+# A pull request's sha is the tip of its head branch on the remote unless it is given. Its checks
+# belong to the commit that is the sha now: push first, then describe. Later commits have none.
 # shellcheck disable=SC2034  # output and status are read by the tests
 
 : "${KIT:?}" "${work:?}"
@@ -59,7 +60,7 @@ new_world() {
 }
 
 given_github() {
-  yq -o=json '.' | jq '
+  yq -o=json '.' | jq --arg refs "$(remote_refs)" '
     def known($what; $keys): (keys - $keys) as $extra
       | if $extra == [] then . else error("given_github: unknown \($what) key: \($extra | join(", "))") end;
     def stamp($n): 1767225600 + $n * 3600 | todate;
@@ -79,6 +80,10 @@ given_github() {
           | .checks |= map(known("check"; ["name", "status", "conclusion"])
               | { status: "completed" } + . | { conclusion: (if .status == "completed" then "success" else null end) } + .))) }
     | .labels = (.labels + [(.issues, .pull_requests)[].labels[]] | unique | map({ name: ., color: "ededed", description: "" }))
+    | ($refs | split("\n") | map(split(" ") | {(.[0]): .[1]}) | add) as $tips
+    | .check_runs = [.pull_requests[] | (.sha // $tips[.head]) as $sha | .number as $n | .checks[]
+        | if $sha then . + {sha: $sha} else error("given_github: pull request \($n) has checks but no commit") end]
+    | del(.pull_requests[].checks)
     | ([.issues[].blocked_by[]] - [.issues[].number]) as $missing
     | if $missing == [] then . else error("given_github: blocked_by names unknown issues: \($missing)") end
   ' > "$FAKE_GITHUB/state.json"

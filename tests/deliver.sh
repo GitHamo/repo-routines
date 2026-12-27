@@ -52,13 +52,13 @@ new_world fixer
 pr_text "Fix the totals" "Closes #5"
 commit_on develop "Straight to the base branch"
 run_kit deliver.sh
-check "the base branch is not pushed" 'nothing_delivered'
+check "the base branch is not pushed, without an error" '[ "$status" = 0 ] && nothing_delivered'
 commit_on feature/totals "On a human's branch name"
 run_kit deliver.sh
 check "another branch name stops the run" '[ "$status" != 0 ] && nothing_delivered'
 git -C "$project" checkout --quiet --detach
 run_kit deliver.sh
-check "a commit on no branch is not pushed" 'nothing_delivered'
+check "a commit on no branch is not pushed, without an error" '[ "$status" = 0 ] && nothing_delivered'
 
 echo "== delivery: never forces"
 new_world fixer
