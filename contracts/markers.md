@@ -39,6 +39,8 @@ Markers written under a role's earlier names still count as that role's own:
 A `triager` marker shows that an issue was verified only when its comment starts with an `Evidence:`
 line; otherwise the issue was only sorted.
 
+A marker of `sync-blocked` belongs to a kit script: it asked what blocks the issue, and does not ask again.
+
 Every comment also ends with the visible footer:
 
 ```

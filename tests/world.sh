@@ -12,8 +12,9 @@
 #   labels: [todo]
 #   issues:
 #     - { number: 5, title: A, body: B, state: closed, author: ann, created_at: 2026-01-01T00:00:00Z,
-#         labels: [todo], blocked_by: [4], comments: [{ author: ann, body: Hi, created_at: ... }] }
-#   pull_requests:              # as an issue without blocked_by, and also:
+#         labels: [todo], blocked_by: [4], sub_issues: [3],
+#         comments: [{ author: ann, body: Hi, created_at: ..., association: MEMBER }] }
+#   pull_requests:              # as an issue without blocked_by and sub_issues, and also:
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }],
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
@@ -68,12 +69,13 @@ given_github() {
     def item: .number as $n
       | { title: "Number \($n)", body: "", author: "owner", labels: [], created_at: stamp($n), comments: [],
           state: (if .merged_at then "closed" else "open" end) } + .
-      | .comments |= map(known("comment"; ["author", "body", "created_at"])
-          | { author: "owner", body: "", created_at: stamp($n) } + .);
+      | .comments |= map(known("comment"; ["author", "body", "created_at", "association"])
+          | { author: "owner", body: "", created_at: stamp($n) } + .
+          | { association: (if .author == "owner" then "OWNER" else "NONE" end) } + .);
     ["number", "title", "body", "state", "author", "labels", "created_at", "comments"] as $shared
     | (. // {}) | known("top-level"; ["labels", "issues", "pull_requests"])
     | { labels: (.labels // []),
-        issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by"]) | { blocked_by: [] } + item)),
+        issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues"]) | { blocked_by: [], sub_issues: [] } + item)),
         pull_requests: (.pull_requests // [] | map(
           known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews"])
           | if .head and .base then . else error("given_github: a pull request needs head and base") end
@@ -89,8 +91,8 @@ given_github() {
         | if $sha then . + {sha: $sha} else error("given_github: pull request \($n) has \($list) but no commit") end];
       .check_runs = of_commit("checks") | .check_suites = of_commit("suites") | .statuses = of_commit("statuses")
     | del(.pull_requests[] | .checks, .suites, .statuses)
-    | ([.issues[].blocked_by[]] - [.issues[].number]) as $missing
-    | if $missing == [] then . else error("given_github: blocked_by names unknown issues: \($missing)") end
+    | ([.issues[] | .blocked_by[], .sub_issues[]] - [.issues[].number]) as $missing
+    | if $missing == [] then . else error("given_github: blocked_by or sub_issues names unknown issues: \($missing)") end
   ' > "$FAKE_GITHUB/state.json"
 }
 

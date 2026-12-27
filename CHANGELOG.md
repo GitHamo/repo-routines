@@ -33,6 +33,10 @@ or `.routines/overrides/`.
   of `vet-prs`, and removes it when a condition no longer holds.
 - The project's `routines.yml` must also grant `statuses: read`, and has a new job that removes
   `ready-to-merge` as soon as a pull request gets new commits or becomes a draft. Take both from the template.
+- GitHub's blocking links decide what is blocked, and `labels.blocked` mirrors them. A script does this at
+  the end of `triage-issues`: it turns a blocker named only in text ("Blocked by #12", or a list under such
+  a heading) into a link, sets and removes the label, and asks one question about an issue with the label
+  but without a known blocker. The planner no longer touches the label.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
 ## v3.0.0

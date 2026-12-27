@@ -43,6 +43,12 @@ request that triggers no CI counts as green. The script removes the label where 
 holds, at the end of each `vet-prs` run. New commits, or a change to draft, remove it at once: the
 project's `routines.yml` has a small job for that. Failing CI or new conflicts remove it at the next run.
 
+GitHub's own blocking links decide what is blocked; the label `blocked` only mirrors them, so you can
+filter by it. At the end of each `triage-issues` run, `scripts/sync-blocked.sh` turns blockers that are
+named only in text into links ("Blocked by #12", or a list under a heading "Blocked by", in the issue or in a
+comment of a project member or routine), then sets or removes the label. An issue that has the label
+without any known blocker gets `needs-decision` and one question.
+
 ## Roles
 
 | Role | Does | GitHub access |

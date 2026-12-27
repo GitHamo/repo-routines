@@ -31,4 +31,4 @@ claude:
 
 limits:
   max_items: 10
-may_set_labels: [size_s, size_m, size_l, blocked, needs_decision]
+may_set_labels: [size_s, size_m, size_l, needs_decision]

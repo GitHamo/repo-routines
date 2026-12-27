@@ -19,6 +19,11 @@ it again, and do not ask who added the label.
 Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
 or work on it, whatever other labels it has. A pull request made for it is handled like any other.
 
+GitHub's blocking links decide what is blocked. A role that finds a blocker comments "Blocked by #N" with
+the reason; a kit script turns that into a link and sets `{{labels.blocked}}`. It does the same for a
+blocker named in the issue's own text or in a comment of a project member. To undo a link, also change
+the text that names the blocker, or the script makes the link again.
+
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
 | `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor | triager |
@@ -27,8 +32,8 @@ or work on it, whatever other labels it has. A pull request made for it is handl
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | triager | triager, when the issue was updated and now verifies |
 | `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate | planner | planner |
-| `{{labels.blocked}}` | Depends on an open issue; a comment names it | planner | planner, once the blocker is closed |
-| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner, implementer | a human |
+| `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner, implementer; a kit script that asks what blocks an issue | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
 | `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
 | `{{labels.in_progress}}` | Claimed by an implementer run; a PR exists or is being made | implementer | implementer, when it gives the issue up (also a stale claim with no branch/PR after 2 days) |

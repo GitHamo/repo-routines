@@ -163,6 +163,36 @@ jobs:
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
+  # Not a session: a script links the blockers that a text names, and keeps the label for blocked
+  # issues in step with GitHub's blocking links. Also runs when the triager's session failed.
+  sync-blocked:
+    needs: [start, triager]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'triage-issues' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Link blockers and mirror them in the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/sync-blocked.sh"
+
   # vet-prs. The reviewer also judges when the tester's session failed.
   tester:
     needs: start

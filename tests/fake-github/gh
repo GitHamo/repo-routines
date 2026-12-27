@@ -7,7 +7,8 @@
 #   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
 #   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments,
 #     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews,
-#     commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
+#     issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
+#   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
 # shellcheck disable=SC2016  # $names in single quotes belong to jq
 set -euo pipefail
 : "${FAKE_GITHUB:?The fake gh was called outside a test world}"
@@ -63,12 +64,17 @@ shapes='
   def cli_pr: cli_shared + {state: (if .merged_at then "MERGED" else .state | ascii_upcase end), url: url("pull"),
     isDraft: .draft, headRefName: .head, baseRefName: .base, headRefOid: sha, mergedAt: .merged_at,
     isCrossRepository: .fork, mergeable: (if .mergeable then "MERGEABLE" else "CONFLICTING" end)};
-  def rest_shared: {number, title, body, state, created_at, user: {login: .author}, labels: (.labels | map({name: .}))};
-  def rest_issue: rest_shared + {html_url: url("issues"), comments: (.comments | length)};
+  # An id is not the number, so a call that mixes them up fails.
+  def id: 7000000 + .number;
+  def rest_shared: {id: id, number, title, body, state, created_at, updated_at: .created_at, user: {login: .author}, labels: (.labels | map({name: .}))};
+  # $issues: all issues. Only open blockers count in blocked_by, all of them in total_blocked_by.
+  def rest_issue($issues): (.blocked_by | map(. as $n | $issues[] | select(.number == $n))) as $blockers
+    | rest_shared + {html_url: url("issues"), comments: (.comments | length), issue_dependencies_summary: {
+        blocked_by: ($blockers | map(select(.state == "open")) | length), total_blocked_by: ($blockers | length)}};
   def rest_pr: rest_shared + {html_url: url("pull"), draft, merged_at, mergeable,
     head: {ref: .head, sha: sha, repo: {full_name: (if .fork then "fork/project" else $repo end)}},
     base: {ref: .base, repo: {full_name: $repo}}};
-  def rest_any: if has("head") then rest_pr | del(.head, .base) + {pull_request: {url: .html_url}} else rest_issue end;
+  def rest_any($issues): if has("head") then rest_pr | del(.head, .base) + {comments: (.comments | length), pull_request: {url: .html_url}} else rest_issue($issues) end;
   def in_state($s): if $s == "all" then true elif $s == "merged" then .merged_at != null
     elif $s == "closed" then .state == "closed" else .state == "open" end;
   def newest_first: sort_by(-.number);
@@ -157,7 +163,7 @@ item_command() {
           comments: [], fork: false, merged_at: null, mergeable: true, sha: null} + $c]'
       else
         change "issue create" "$details" '.issues += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
-          comments: [], blocked_by: []} + $c]'
+          comments: [], blocked_by: [], sub_issues: []} + $c]'
       fi
       echo "https://github.com/$repo/$path/$number"
       return ;;
@@ -189,7 +195,7 @@ item_command() {
       text="$(body)"
       details="$(jq -nc --argjson n "$number" --arg b "$text" '{number: $n, body: $b}')"
       change "$kind comment" "$details" "(.${list}[] | select(.number == \$c.number) | .comments) +=
-        [{author: \"github-actions[bot]\", body: \$c.body, created_at: (now | todate)}]" ;;
+        [{author: \"github-actions[bot]\", association: \"NONE\", body: \$c.body, created_at: (now | todate)}]" ;;
   esac
   echo "https://github.com/$repo/$path/$number"
 }
@@ -224,9 +230,23 @@ label_command() {
   esac
 }
 
+# Links the open or closed issue with the id in --field as a blocker of issue $1.
+add_blocker() {
+  local id="${opt[--field]:-}" blocker
+  [[ "$id" =~ ^issue_id=[0-9]+$ ]] || unexpected "expected --field issue_id=ID"
+  query ".issues[] | select(.number == \$n)" -e --argjson n "$1" > /dev/null || refuse "gh: Not Found (HTTP 404)"
+  blocker="$(query '.issues[] | select(id == $id) | .number' --argjson id "${id#*=}")"
+  [ -n "$blocker" ] || refuse "gh: Not Found (HTTP 404)"
+  if query '.issues[] | select(.number == $n) | .blocked_by | index($b) != null or $n == $b' -e --argjson n "$1" --argjson b "$blocker" > /dev/null; then
+    refuse "gh: Validation Failed (HTTP 422)"
+  fi
+  change "issue blocked by" "{\"number\": $1, \"blocker\": $blocker}" '(.issues[] | select(.number == $c.number) | .blocked_by) += [$c.blocker]'
+  echo '{}'
+}
+
 api_command() {
   local path params="" pair filter number per_page=30 state_param=open labels=""
-  parse "--jq" "--paginate" "$@"
+  parse "--jq --method --field" "--paginate" "$@"
   [ "${#args[@]}" = 1 ] || unexpected "expected one path"
   path="${args[0]#/}"
   if [[ "$path" == *\?* ]]; then params="${path#*\?}"; path="${path%%\?*}"; fi
@@ -242,17 +262,24 @@ api_command() {
     esac
   done
   number="$(sed -nE 's#^(issues|pulls)/([0-9]+)(/.*)?$#\2#p' <<<"$path")"
+  case "${opt[--method]:-GET} $path" in
+    "GET "*) [ -z "${opt[--field]+set}" ] || unexpected "a field without --method makes it a POST" ;;
+    "POST issues/$number/dependencies/blocked_by") add_blocker "$number"; return ;;
+    *) unexpected "not known to the fake" ;;
+  esac
   local one='select(.number == $n)' page='.[:$per_page]'
   if [ "${opt[--paginate]:-}" = true ]; then page=.; fi
   case "$path" in
-    issues) filter=".issues + .pull_requests | map(select(in_state(\$s) and ((\$l | split(\",\")) - .labels == []))) | newest_first | $page | map(rest_any)" ;;
+    issues) filter=".issues as \$issues | .issues + .pull_requests | map(select(in_state(\$s) and ((\$l | split(\",\")) - .labels == []))) | newest_first | $page | map(rest_any(\$issues))" ;;
     pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr | del(.mergeable))" ;;
-    "issues/$number") filter="(.issues + .pull_requests)[] | $one | rest_any" ;;
+    "issues/$number") filter=".issues as \$issues | (.issues + .pull_requests)[] | $one | rest_any(\$issues)" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
-    "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}})" ;;
+    "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}, author_association: .association})" ;;
     "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, submitted_at, user: {login: .author}})" ;;
     "issues/$number/dependencies/blocked_by")
-      filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue)" ;;
+      filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue(\$all))" ;;
+    "issues/$number/sub_issues")
+      filter=".issues as \$all | .issues[] | $one | .sub_issues | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue(\$all))" ;;
     commits/*/check-runs)
       filter="[.check_runs[] | select(.sha == \$sha)] | {total_count: length, check_runs: ($page | map({name, status, conclusion, html_url: \"https://github.com/\(\$repo)/runs/\(.name | @uri)\"}))}" ;;
     commits/*/check-suites)

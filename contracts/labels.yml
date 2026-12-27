@@ -5,7 +5,7 @@ needs_info:     { color: "d876e3", description: "Cannot be verified as written; 
 ready:          { color: "0e8a16", description: "Triage is finished; can be picked", renamed_from: verified }
 shortlist:      { color: "1d76db", description: "Ready issue to pick before all others (human only)" }
 in_progress:    { color: "fbca04", description: "Claimed by an implementer run" }
-blocked:        { color: "b60205", description: "Waits on another issue; see comment" }
+blocked:        { color: "b60205", description: "Waits on another open issue; mirrors GitHub's blocking links (set by a script)" }
 needs_decision: { color: "5319e7", description: "A question waits for you; see comment", renamed_from: needs-human }
 ready_for_human: { color: "006b75", description: "A human does this work; routines skip it (human only)" }
 ready_to_merge: { color: "0e8a16", description: "Finished: tested, reviewed, CI green, no conflicts (set by a script)" }
