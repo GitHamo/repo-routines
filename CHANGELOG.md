@@ -3,9 +3,17 @@
 ## v4.0.0 (not released yet)
 
 Breaking: role and label names changed. A run and the label sync stop with an error that names the
-replacement when a project still uses an old name in `roles_enabled`, `models:`, `labels:`, `limits:`
+replacement when a project still uses an old name in `models:`, `labels:`, `limits:`
 or `.routines/overrides/`.
 
+- You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
+  `triage-issues` or `prune-branches`; `resolve-issue`, `revise-pr` and `vet-prs` are known but not
+  built yet, and stop with an error. The v3 role names still start the matching routine, and `planner`
+  ends successfully without doing anything.
+- New optional input `number`: `triage-issues` can be started for one given issue.
+- `roles_enabled` is replaced by `routines_enabled`, a list of routines (default: all). A config that
+  still sets the old one stops the run.
+- Every session is its own job, limited to 55 minutes (the triager had 80, the auditor 45, the cleaner 20).
 - `fixer` is now **implementer**, with the same permissions. Markers written under all earlier role
   names still count.
 - `labels.verified` is now `labels.ready`: triage is finished, whether you or the triager finished it.

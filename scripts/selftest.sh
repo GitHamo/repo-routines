@@ -2,7 +2,8 @@
 # Builds the config, prompt and Claude args for every role against tests/fixtures
 # and checks the results, then runs the kit's scripts against a fake GitHub and a local git
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
-# Usage: selftest.sh [part...]   Parts: a role name, config-names, fake-github, labels, delivery. Default: all.
+# Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
+#        fake-github, labels, delivery. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -16,7 +17,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names fake-github labels delivery " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -39,13 +40,6 @@ for policy in "$KIT"/policies/*.yml; do
   GITHUB_OUTPUT="$work/out" GITHUB_ENV="$work/env" bash "$KIT/scripts/read-config.sh" > /dev/null
   ROUTINES_CONFIG="$(sed -n 's/^ROUTINES_CONFIG=//p' "$work/env")"
   export ROUTINES_CONFIG
-  enabled="$(sed -n 's/^enabled=//p' "$work/out")"
-
-  if [ "$ROLE" = cleaner ]; then
-    check "disabled role reports enabled=false" '[ "$enabled" = false ]'
-  else
-    check "enabled" '[ "$enabled" = true ]'
-  fi
   check "php output" 'grep -qx "php=8.3" "$work/out"'
   check "extensions joined" 'grep -qx "php_extensions=bcmath, pdo_sqlite" "$work/out"'
 
@@ -54,6 +48,8 @@ for policy in "$KIT"/policies/*.yml; do
   mapfile -d '' -t argv < "$work/argv"
 
   check "prompt names role and repo" 'grep -q "^# Routine run: $ROLE for example/project" <<<"$prompt"'
+  check "without a number the role picks its own work" '! grep -q "given item: " <<<"$prompt"'
+  check "prompt names the given number" 'grep -qF "given item: **#12**" <<<"$(NUMBER=12 bash "$KIT/scripts/build-prompt.sh")"'
   check "prompt includes role file" 'grep -qF "$(head -1 "$KIT/roles/$ROLE.md")" <<<"$prompt"'
   check "prompt includes contracts" 'grep -q "## Contract: labels" <<<"$prompt"'
   check "prompt includes project doc" 'grep -q "Controllers stay thin" <<<"$prompt"'
@@ -97,18 +93,14 @@ echo "== role names in a project's config"
 export ROLE=tester
 unset ROUTINES_CONFIG
 run_config() { GITHUB_OUTPUT="$work/out" GITHUB_ENV="$work/env" PROJECT_CONFIG="$1" bash "$KIT/scripts/read-config.sh" 2>&1; }
-yq '.roles_enabled = ["tester-extra"]' .routines/config.yml > "$work/partial.yml"
-: > "$work/out"
-run_config "$work/partial.yml" > /dev/null
-check "a role is enabled only by its exact name" 'grep -qx "enabled=false" "$work/out"'
 renames=("reviewer-scan -> auditor" "tester-issues -> triager" "tester-prs -> tester" "reviewer-prs -> reviewer" "fixer -> implementer")
 old_names="${renames[*]%% *}"
 message_lists_renames() {
   local rename
   for rename in "${renames[@]}"; do grep -qF " $rename;" "$work/msg" || return 1; done
 }
-NAMES="$old_names" yq '.roles_enabled += (strenv(NAMES) | split(" "))' .routines/config.yml > "$work/old-enabled.yml"
-check "old names in roles_enabled stop the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && message_lists_renames'
+yq '.roles_enabled = ["triager"]' .routines/config.yml > "$work/old-enabled.yml"
+check "the old setting roles_enabled stops the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && grep -qF "roles_enabled -> routines_enabled" "$work/msg"'
 NAMES="$old_names" yq '.models = (strenv(NAMES) | split(" ") | map({"key": ., "value": "opus"}) | from_entries)' .routines/config.yml > "$work/old-model.yml"
 check "old names in models stop the run" '! run_config "$work/old-model.yml" > "$work/msg" && message_lists_renames'
 for name in $old_names; do : > ".routines/overrides/$name.md"; done
@@ -120,6 +112,10 @@ fi
 
 # shellcheck source-path=SCRIPTDIR source=../tests/world.sh
 source "$KIT/tests/world.sh"
+# shellcheck source-path=SCRIPTDIR source=../tests/policies.sh
+if wanted policies; then source "$KIT/tests/policies.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/start.sh
+if wanted start; then source "$KIT/tests/start.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/fake-github.sh
 if wanted fake-github; then source "$KIT/tests/fake-github.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/labels.sh

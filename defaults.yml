@@ -53,7 +53,8 @@ limits:                       # a project may lower these; roles never exceed po
   triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
   stale_branch_days: 14
 
-roles_enabled: [auditor, triager, planner, implementer, tester, reviewer, cleaner]
+# The routines this project uses. Starting any other one ends without changes.
+routines_enabled: [audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs, prune-branches]
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.

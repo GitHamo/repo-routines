@@ -2,18 +2,25 @@
 #
 #   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v3
 #
-# Each role has its own job, because GitHub token permissions must be written
-# statically per job. Keep every job's permissions in sync with policies/<role>.yml
-# (scripts/check-policies.sh verifies this in CI).
-name: Run routine role
+# The start job decides which routine runs. Every session (one role at work) is its own job, because
+# GitHub token permissions must be written statically per job, and is limited to 55 minutes: a
+# waiting job may wait 60 for a self-hosted runner. A session's `if` names its routine, and it needs
+# the session before it. scripts/check-policies.sh verifies in CI that permissions equal
+# policies/<role>.yml and that each routine calls the roles of contracts/routines.yml in order.
+name: Run routine
 
 on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: auditor, triager, planner, implementer, tester, reviewer, cleaner, or labels (create the routine labels)"
+        description: "Routine to run: audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs, prune-branches, or labels (create the routine labels). The role names of v3 also work."
         required: true
         type: string
+      number:
+        description: "Issue or pull request to run it for. Empty = the routine picks its own work."
+        required: false
+        type: string
+        default: ""
       kit_version:
         description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v3."
         required: false
@@ -44,31 +51,22 @@ on:
         required: false
 
 jobs:
-  check-role:
+  start:
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    permissions: {}
-    steps:
-      - name: Reject unknown roles
-        env:
-          ROLE: ${{ inputs.role }}
-        run: |
-          case "$ROLE" in
-            auditor|triager|planner|implementer|tester|reviewer|cleaner|labels) echo "Role: $ROLE" ;;
-            *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
-          esac
-
-  auditor:
-    needs: check-role
-    if: inputs.role == 'auditor'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 45
+    timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
+    outputs:
+      routine: ${{ steps.start.outputs.routine }}
+      number: ${{ steps.start.outputs.number }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          sparse-checkout: |
+            .routines/config.yml
+            .routines/overrides/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/checkout@v5
         with:
           repository: ${{ inputs.kit_repository }}
@@ -76,16 +74,17 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: auditor
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Decide which routine runs
+        id: start
+        env:
+          REQUESTED: ${{ inputs.role }}
+          NUMBER: ${{ inputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/start-run.sh"
 
   labels:
-    needs: check-role
-    if: inputs.role == 'labels'
+    needs: start
+    if: needs.start.outputs.routine == 'labels'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:
@@ -111,11 +110,37 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-labels.sh"
 
-  triager:
-    needs: check-role
-    if: inputs.role == 'triager'
+  auditor:
+    needs: start
+    if: needs.start.outputs.routine == 'audit-codebase'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 80
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: auditor
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  triager:
+    needs: start
+    if: needs.start.outputs.routine == 'triage-issues'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
     permissions:
       contents: read
       issues: write
@@ -133,128 +158,16 @@ jobs:
       - uses: ./.routines-kit/.github/actions/run-role
         with:
           role: triager
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
-
-  planner:
-    needs: check-role
-    if: inputs.role == 'planner'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/checkout@v5
-        with:
-          repository: ${{ inputs.kit_repository }}
-          ref: ${{ inputs.kit_version }}
-          path: .routines-kit
-          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: planner
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
-
-  implementer:
-    needs: check-role
-    if: inputs.role == 'implementer'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 90
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-      checks: read
-    steps:
-      # Pushes made with the built-in token do not trigger other workflows (CI),
-      # so the implementer prefers ROUTINES_GH_TOKEN when the project provides it.
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
-      - uses: actions/checkout@v5
-        with:
-          repository: ${{ inputs.kit_repository }}
-          ref: ${{ inputs.kit_version }}
-          path: .routines-kit
-          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: implementer
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
-
-  tester:
-    needs: check-role
-    if: inputs.role == 'tester'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: write
-      checks: read
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/checkout@v5
-        with:
-          repository: ${{ inputs.kit_repository }}
-          ref: ${{ inputs.kit_version }}
-          path: .routines-kit
-          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: tester
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
-
-  reviewer:
-    needs: check-role
-    if: inputs.role == 'reviewer'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/checkout@v5
-        with:
-          repository: ${{ inputs.kit_repository }}
-          ref: ${{ inputs.kit_version }}
-          path: .routines-kit
-          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: reviewer
+          number: ${{ needs.start.outputs.number }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
   cleaner:
-    needs: check-role
-    if: inputs.role == 'cleaner'
+    needs: start
+    if: needs.start.outputs.routine == 'prune-branches'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 20
+    timeout-minutes: 55
     permissions:
       contents: write
       pull-requests: read

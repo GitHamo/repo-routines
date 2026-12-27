@@ -6,6 +6,16 @@ and implementer trust an issue. When you are not sure what is wanted, ask a huma
 
 Do part 1 for all its issues before you start part 2, so a slow test never holds up the sorting.
 
+## A given issue
+
+When the run was started for one given issue, handle only that issue, in both parts, whatever its age.
+It needs no `{{labels.needs_triage}}`, and an earlier verdict of yours is no reason to skip it: verify it again.
+Skip part 1 when it already has a type label; when part 1 ends in a duplicate or a question, stop there.
+
+Change nothing and say why in your report when it is closed, is a pull request, or carries
+`{{labels.ready}}`, `{{labels.in_progress}}`, `{{labels.needs_decision}}`, `{{labels.ready_for_human}}`,
+`{{labels.duplicate}}` or `{{labels.wontfix}}`.
+
 ## Part 1: sort new issues
 
 Open issues that are not pull requests and carry none of `{{labels.type_bug}}`,

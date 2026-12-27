@@ -11,6 +11,30 @@ Runs use GitHub Actions with Anthropic's official
 [`claude-code-action`](https://github.com/anthropics/claude-code-action) and a Claude
 subscription token from `claude setup-token`. Nothing is scheduled inside Claude itself.
 
+## Routines
+
+You start or schedule a **routine**. It calls one or more roles in a fixed order
+([`contracts/routines.yml`](contracts/routines.yml)), each in its own fresh session.
+
+| Routine | Roles, in order | Can be started for |
+|---|---|---|
+| `audit-codebase` | auditor | |
+| `triage-issues` | triager | one issue |
+| `resolve-issue` (not built yet) | planner, implementer, tester, reviewer | one issue |
+| `revise-pr` (not built yet) | implementer, tester, reviewer | one pull request |
+| `vet-prs` (not built yet) | tester, reviewer | one pull request |
+| `prune-branches` | cleaner | |
+
+```bash
+gh workflow run routines.yml -f role=triage-issues              # the routine finds its own work
+gh workflow run routines.yml -f role=triage-issues -f number=12 # only issue 12
+```
+
+The input is still called `role`, and the v3 role names still work: `auditor`, `triager`, `fixer`
+(`resolve-issue`), `tester` (`vet-prs`), `reviewer` (`revise-pr`) and `cleaner`. A run started as
+`planner` ends successfully without doing anything. A project lists the routines it uses in
+`routines_enabled`; starting another one ends without changes.
+
 ## Roles
 
 | Role | Does | GitHub access |
@@ -29,12 +53,12 @@ How the roles hand work to each other is defined in [`contracts/labels.md`](cont
 ## Layout
 
 ```
-.github/workflows/run-role.yml     reusable engine: one job per role, each with fixed permissions
+.github/workflows/run-role.yml     reusable engine: one job per session, each with the fixed permissions of its role
 .github/actions/run-role/          composite action: runtime, prompt, tool list, Claude run
 .github/workflows/kit-ci.yml       lints and tests this repository
 roles/<role>.md                    what each role does (generic, {{placeholders}} for project facts)
 policies/<role>.yml                hard limits: tools, turns, GitHub permissions, labels
-contracts/                         shared rules: labels and ownership, markers, report format
+contracts/                         shared rules: routines, labels and ownership, markers, report format
 defaults.yml                       default project config (incl. the models table); projects override only what differs
 scripts/                           engine scripts + check-policies.sh + selftest.sh
 bootstrap/install.sh               adds routines to a project
@@ -48,7 +72,7 @@ tests/*.sh                         the tests that use them, run by selftest.sh
 ## What a project contains
 
 ```
-.github/workflows/routines.yml     the only workflow: runs a role (by hand or from agent-host), and syncs labels when the config changes
+.github/workflows/routines.yml     the only workflow: runs a routine (by hand or from agent-host), and syncs labels when the config changes
 .routines/config.yml               branches, runtime, commands, label names, limits
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```
@@ -59,11 +83,13 @@ self-hosted runner where `claude` is signed in), and optionally
 
 ## How a run works
 
-1. agent-host starts the project's `routines.yml` at a slot time, passing the role.
-2. It calls `run-role.yml@<version>`, which runs only that role's job, with that role's GitHub permissions.
-3. The job checks out the project, then this kit at the same version into `.routines-kit/`
+1. agent-host starts the project's `routines.yml` at a slot time, passing the routine in the input `role`.
+2. It calls `run-role.yml@<version>`. Its first job, `start-run.sh`, refuses an unknown or unbuilt routine and
+   ends the run when the project has not enabled it. Then only that routine's sessions run, each as its own
+   job of at most 55 minutes with its role's GitHub permissions.
+3. Each job checks out the project, then this kit at the same version into `.routines-kit/`
    (excluded from git, so it can never be committed).
-4. `read-config.sh` merges `defaults.yml` with the project's config and stops if the role is disabled.
+4. `read-config.sh` merges `defaults.yml` with the project's config and stops if it uses old names.
 5. PHP/Node are set up from the config (on a self-hosted runner: `use-php`/`use-node`, see below);
    roles that need them get dependencies installed. The
    private-packages token is visible only during install, never to Claude.
@@ -116,8 +142,8 @@ From the project's root (Git Bash on Windows), with `git`, `gh` and `yq` install
 ```
 
 It creates `routines.yml`, `.routines/config.yml` and the labels, then prints the remaining
-steps: fill in the config, add the secrets yourself, protect your branches, and test one role
-with `gh workflow run routines.yml -f role=planner`.
+steps: fill in the config, add the secrets yourself, protect your branches, and test one routine
+with `gh workflow run routines.yml -f role=triage-issues`.
 
 ## Versioning
 
@@ -143,7 +169,7 @@ green before projects move to the new version.
 ## Developing the kit
 
 ```bash
-scripts/check-policies.sh   # each job's permissions == its policy's github: section
+scripts/check-policies.sh   # job permissions == the role's policy; routines call their roles in order
 scripts/selftest.sh         # prompts, tool lists and scripts against tests/fixtures, without network
 scripts/selftest.sh delivery fake-github   # only some parts; a role name is also a part
 ```
@@ -153,7 +179,7 @@ A test of a script describes GitHub in YAML, runs the script and reads back what
 any other call fails the test, so add it to `tests/fake-github/gh` when a script starts to use it.
 
 Both run in `kit-ci.yml`, together with actionlint and shellcheck. When you change a role's
-GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` together.
+GitHub access, change `policies/<role>.yml` and its sessions in `run-role.yml` together.
 
 ## Limits to know
 

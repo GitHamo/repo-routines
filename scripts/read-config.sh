@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merges defaults.yml with the project's .routines/config.yml, checks the role,
-# and writes step outputs: enabled, php, php_extensions, node, needs_install, display_report, run_claude.
+# and writes step outputs: php, php_extensions, node, needs_install, display_report, run_claude.
 set -euo pipefail
 : "${ROLE:?ROLE is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -19,10 +19,7 @@ export ROUTINES_CONFIG="$cfg"
 
 refuse_old_names "$cfg" || exit 1
 
-enabled="$(ROLE="$ROLE" yq -r '(.roles_enabled // []) | any_c(. == strenv(ROLE))' "$cfg")"
-
 out() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
-out enabled "$enabled"
 out php "$(yq -r '.runtime.php // ""' "$cfg")"
 out php_extensions "$(yq -r '(.runtime.php_extensions // []) | join(", ")' "$cfg")"
 out node "$(yq -r '.runtime.node // ""' "$cfg")"
@@ -32,11 +29,6 @@ out display_report "$(yq -r '.report.step_summary // false' "$cfg")"
 run_claude=true
 if [ "$ROLE" = cleaner ] && [ "$(yq -r '.cleaner.delete' "$cfg")" != true ]; then run_claude=false; fi
 out run_claude "$run_claude"
-
-if [ "$enabled" != "true" ]; then
-  echo "::notice::Role '$ROLE' is not in roles_enabled for this repository; skipping."
-  exit 0
-fi
 
 # Commit identity for this job only (environment, not --global): a self-hosted runner may share
 # its home folder with a person's own Claude Code and git setup.
@@ -51,4 +43,4 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   } >> "$GITHUB_ENV"
 fi
 
-echo "Role '$ROLE' enabled for $(yq -r '.repo' "$cfg") (base branch $(yq -r '.base_branch' "$cfg"))"
+echo "Role '$ROLE' for $(yq -r '.repo' "$cfg") (base branch $(yq -r '.base_branch' "$cfg"))"

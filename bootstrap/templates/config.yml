@@ -27,5 +27,8 @@ commands:
 
 docs: [AGENTS.md]
 
+# Routines this project uses (default: all). Starting any other one ends without changes.
+# routines_enabled: [audit-codebase, triage-issues, prune-branches]
+
 cleaner:
   delete: false           # report only until you trust it

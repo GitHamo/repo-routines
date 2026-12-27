@@ -71,6 +71,6 @@ Done. Next steps (you do these yourself):
 6. Protect your base and release branches with a ruleset (block force-push and deletion,
    require a PR). That is what really keeps routines away from them.
 
-7. Try one role by hand before trusting the schedule:
-     gh workflow run routines.yml -f role=planner
+7. Try one routine by hand before trusting the schedule:
+     gh workflow run routines.yml -f role=triage-issues
 EOF

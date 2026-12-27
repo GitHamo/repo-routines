@@ -51,7 +51,7 @@ refuse_old_names() {
   local cfg="$1" found="" old new
   while read -r old new; do
     if [ -f ".routines/overrides/$old.md" ] ||
-       [ "$(NAME="$old" yq -r '((.roles_enabled // []) + ((.models // {}) | keys)) | any_c(. == strenv(NAME))' "$cfg")" = true ]; then
+       [ "$(NAME="$old" yq -r '.models // {} | has(strenv(NAME))' "$cfg")" = true ]; then
       found+=" $old -> $new;"
     fi
   done <<'NAMES'
@@ -66,12 +66,13 @@ NAMES
       found+=" $old -> $new;"
     fi
   done <<'NAMES'
+roles_enabled routines_enabled, which lists routines such as triage-issues, not roles
 labels.verified labels.ready
 labels.todo labels.shortlist, or labels.ready if that label means that triage is finished
 labels.human labels.needs_decision for questions to you, labels.ready_for_human for work a human does
 limits.todo_wip nothing: remove it, the planner no longer fills a queue
 NAMES
   [ -n "$found" ] || return 0
-  echo "::error::Names changed in the kit. Update .routines/config.yml (roles_enabled, models, labels, limits) and .routines/overrides/:$found"
+  echo "::error::Names changed in the kit. Update .routines/config.yml (models, labels, limits, routines_enabled) and .routines/overrides/:$found"
   return 1
 }

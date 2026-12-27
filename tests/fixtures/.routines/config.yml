@@ -20,7 +20,7 @@ commands:
 labels:
   ready: ready-for-agent
 
-roles_enabled: [auditor, triager, planner, implementer, tester, reviewer]   # cleaner off
+routines_enabled: [audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs]   # prune-branches off
 
 models:
   planner: sonnet              # a project override
