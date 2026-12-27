@@ -27,8 +27,8 @@ while read -r n id; do
   [ -z "$n" ] || id_of[$n]="$id"
 done < <(jq -r '.[] | select(.pull_request | not) | "\(.number) \(.id)"' "$work/open.json" | tr -d '\r')
 
-line=""
-note() { line+="${line:+, }$1"; }
+changes=""   # to the current issue, for the report
+note() { changes+="${changes:+, }$1"; }
 
 # ask ISSUE UPDATED_AT HAS_NEEDS_DECISION. The label comes first: when the comment then fails, the next
 # run still asks.
@@ -36,6 +36,7 @@ ask() {
   [ "$3" = true ] || gh issue edit "$1" --add-label "$needs_decision" > /dev/null || return 1
   gh issue comment "$1" --body-file - > /dev/null <<EOF || return 1
 This issue has the label \`$blocked\`, but no issue that blocks it is known. Which issue must be closed first?
+Only an open issue of this repository counts, not a pull request.
 
 Answer with "Blocked by" and its number, or remove \`$blocked\` if nothing blocks it. Then remove \`$needs_decision\`.
 
@@ -51,10 +52,10 @@ EOF
 # says itself that a failure must stop this issue.
 sync_issue() {
   local issue="$1" updated="$2" comment_count="$3" has_blocked="$4" has_needs_decision="$5"
-  local links blocker named open=false known=false state sub_issues
+  local links blocker named has_open_blocker=false has_known_blocker=false state sub_issues
   links="$(gh api --paginate "repos/$repo/issues/$issue/dependencies/blocked_by?per_page=100" --jq '.[] | "\(.state) \(.id)"')" || return 1
-  if [ -n "$links" ]; then known=true; fi
-  if grep -q "^open " <<<"$links"; then open=true; fi
+  if [ -n "$links" ]; then has_known_blocker=true; fi
+  if grep -q "^open " <<<"$links"; then has_open_blocker=true; fi
 
   echo '[]' > "$work/comments.json"
   if [ "$comment_count" != 0 ]; then
@@ -72,22 +73,22 @@ sync_issue() {
         gh api --method POST "repos/$repo/issues/$issue/dependencies/blocked_by" --field "issue_id=${id_of[$blocker]}" > /dev/null || return 1
         note "linked to its blocker #$blocker"
       fi
-      open=true
-    elif [ "$has_blocked" = true ] && [ "$known" = false ]; then
+      has_open_blocker=true
+    elif [ "$has_blocked" = true ] && [ "$has_known_blocker" = false ]; then
       # Closed, a pull request, or not there at all.
       if state="$(gh api "repos/$repo/issues/$blocker" --jq .state 2> "$work/error")"; then
-        if [ "$state" = closed ]; then known=true; fi
+        if [ "$state" = closed ]; then has_known_blocker=true; fi
       elif ! grep -q "HTTP 404" "$work/error"; then cat "$work/error" >&2; return 1; fi
     fi
   done
 
   [ -n "$blocked" ] || return 0
-  if [ "$open" = true ]; then
+  if [ "$has_open_blocker" = true ]; then
     if [ "$has_blocked" = false ]; then
       gh issue edit "$issue" --add-label "$blocked" > /dev/null || return 1
       note "label added"
     fi
-  elif [ "$has_blocked" = true ] && [ "$known" = true ]; then
+  elif [ "$has_blocked" = true ] && [ "$has_known_blocker" = true ]; then
     gh issue edit "$issue" --remove-label "$blocked" > /dev/null || return 1
     note "label removed: every blocker is closed"
   elif [ "$has_blocked" = true ] && [ -n "$needs_decision" ]; then
@@ -113,18 +114,15 @@ fail=0
 report=""
 while IFS=$'\t' read -r issue updated comment_count has_blocked has_needs_decision; do
   [ -n "$issue" ] || continue
-  line=""
+  changes=""
   if ! sync_issue "$issue" "$updated" "$comment_count" "$has_blocked" "$has_needs_decision"; then
     note "could not be checked or changed completely"
     echo "::error::The blockers of #$issue could not be checked or changed completely"
     fail=1
   fi
-  [ -z "$line" ] || report+="- #$issue: $line"$'\n'
+  [ -z "$changes" ] || report+="- #$issue: $changes"$'\n'
 done <<<"$issues"
 
 [ -n "$report" ] || report="Nothing to change: the labels match GitHub's blocking links."$'\n'
-printf '%s' "$report"
-if [ "$(config_get report.step_summary)" = true ]; then
-  { echo "**Blocked issues · $repo**"; echo; printf '%s' "$report"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-fi
+print_report "Blocked issues" "$report"
 exit "$fail"

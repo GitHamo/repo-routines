@@ -58,6 +58,14 @@ links "an issue only mentioned" "" "See #2. This blocks #3."
 links "a denial" "" "Not blocked by #2, no longer blocked by #3."
 links "another repository" "" "Blocked by other/project#2"
 links "code, a quote and a hidden comment" "" $'`blocked by #2`\n```\nblocked by #2\n```\n> blocked by #3\n<!-- Blocked by #2\n-->'
+links "titles between them" "2 3" "Blocked by: #2 (the schema), #3 (the API)"
+links "repeated words" "2 3" "This issue is blocked by #2 and by #3."
+links "this repository by name" "2" "Depends on example/project#2"
+links "other denials and a question" "" $'This isn\'t blocked by #2.\nThis is **not** blocked by #2.\nNot actually blocked by #2.\nIs this blocked by #2?'
+links "what blocks another issue" "" $'#3 is blocked by #2\nPR #5 depends on #2'
+links "a list that ends without a heading" "2" $'Blocked by:\n- #2\n\nRelated:\n- #3'
+links "text below a section that says none" "" $'## Blocked by\n\nNone - can start immediately.\n\n#3 is a follow-up'
+links "a list with an introduction" "2 3" $'## Blocked by\n\nThese tickets:\n\n- #2\n  needs the table\n- #3'
 links "itself, a closed issue and one that does not exist" "" "Blocked by #9, #1, #77"
 issue_with_text "Blocked by #2"
 sync_blocked

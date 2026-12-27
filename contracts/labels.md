@@ -21,7 +21,8 @@ or work on it, whatever other labels it has. A pull request made for it is handl
 
 GitHub's blocking links decide what is blocked. A role that finds a blocker comments "Blocked by #N" with
 the reason; a kit script turns that into a link and sets `{{labels.blocked}}`. It does the same for a
-blocker named in the issue's own text or in a comment of a project member. To undo a link, also change
+blocker named in the issue's own text or in a comment of a project member. A script reads that text, so start
+the comment or a sentence with "Blocked by". To undo a link, also change
 the text that names the blocker, or the script makes the link again.
 
 | Label | Meaning | Added by | Removed by |

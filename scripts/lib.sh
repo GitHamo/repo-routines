@@ -23,6 +23,15 @@ routines_config() {
 # Writes a step output: out NAME VALUE.
 out() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
 
+# Prints the report of a kit script, and shows it on the run summary when the project wants that:
+# print_report TITLE TEXT.
+print_report() {
+  printf '%s' "$2"
+  if [ "$(config_get report.step_summary)" = true ]; then
+    { echo "**$1 · $(config_get repo)**"; echo; printf '%s' "$2"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  fi
+}
+
 # Value of a dotted config path, or empty.
 config_get() {
   local key="$1" cfg

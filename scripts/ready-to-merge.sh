@@ -104,8 +104,5 @@ while IFS=$'\t' read -r pr sha has_label reason; do
 done <<<"$prs"
 
 [ -n "$report" ] || report="No open pull requests."$'\n'
-printf '%s' "$report"
-if [ "$(config_get report.step_summary)" = true ]; then
-  { echo "**Ready to merge · $repo**"; echo; printf '%s' "$report"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-fi
+print_report "Ready to merge" "$report"
 exit "$fail"
