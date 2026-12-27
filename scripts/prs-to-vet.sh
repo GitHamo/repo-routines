@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Chooses the pull requests one judging session (ROLE: tester or reviewer) gets: open, not a draft,
-# into the base branch, not from Dependabot, and without a verdict of this role on the latest commit.
-# Oldest first, up to the limit. With NUMBER only that one, also when it has a verdict already.
+# into the base branch, not from Dependabot or a fork (the tester runs the code), and without a
+# verdict of this role on the latest commit. The limit counts pull requests that lack any verdict,
+# oldest first, so the tester and the reviewer work through the same ones. With NUMBER only that one, also when it has a verdict already.
 # Writes the step outputs prs ("12@SHA 15@SHA") and count. Changes nothing. Needs KIT, GH_TOKEN.
 set -euo pipefail
 : "${KIT:?KIT is required}" "${ROLE:?ROLE is required}"
@@ -23,6 +24,7 @@ describe() {
        elif .draft then "it is a draft"
        elif .base.ref != $base then "it does not go into \($base)"
        elif .user.login == "dependabot[bot]" then "it is from Dependabot"
+       elif .head.repo.full_name != .base.repo.full_name then "it is from a fork"
        else "" end)] | @tsv' | tr -d '\r'
 }
 
@@ -33,11 +35,18 @@ if [ -n "$number" ]; then
   if [ -n "$reason" ]; then echo "::notice::#$number is left alone: $reason."; else chosen=("$number@$sha"); fi
 else
   answer="$(gh api --paginate "repos/$repo/pulls?state=open&per_page=100")"
+  roles="$(yq -r '.routines.vet-prs.roles | join(" ")' "$KIT/contracts/routines.yml")"
+  waiting=0
   while IFS=$'\t' read -r pr sha reason; do
     [ -n "$pr" ] && [ -z "$reason" ] || continue
-    [ "${#chosen[@]}" -lt "$limit" ] || break
-    revisions="$(judged_revisions "$ROLE" "$pr")"
-    is_revision "$sha" "$revisions" || chosen+=("$pr@$sha")
+    [ "$waiting" -lt "$limit" ] || break
+    lacking=" "
+    for role in $roles; do
+      judged="$(judged_last "$role" "$pr" "$sha")"
+      if [ "$judged" = false ]; then lacking+="$role "; fi
+    done
+    if [ "$lacking" != " " ]; then waiting=$((waiting + 1)); fi
+    if [[ "$lacking" == *" $ROLE "* ]]; then chosen+=("$pr@$sha"); fi
   done < <(jq '.[]' <<<"$answer" | describe | sort -n)
   [ "${#chosen[@]}" != 0 ] || echo "::notice::No open pull request waits for the $ROLE."
 fi

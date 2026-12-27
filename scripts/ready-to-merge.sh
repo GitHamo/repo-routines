@@ -50,10 +50,10 @@ conflict_problem() {
 }
 
 problem() {
-  local pr="$1" sha="$2" role revisions found
+  local pr="$1" sha="$2" role judged found
   for role in tester reviewer; do
-    revisions="$(judged_revisions "$role" "$pr")" || return 1
-    is_revision "$sha" "$revisions" || { echo "the $role has not judged the latest commit"; return; }
+    judged="$(judged_last "$role" "$pr" "$sha")" || return 1
+    [ "$judged" = true ] || { echo "the last verdict of the $role is not about the latest commit"; return; }
   done
   found="$(ci_problem "$sha")" || return 1
   [ -n "$found" ] || found="$(conflict_problem "$pr" "$sha")" || return 1
@@ -78,6 +78,14 @@ prs="$(jq -r --arg base "$base" --arg ready "$label" \
 
 fail=0
 report=""
+# set_label PR FLAG DONE: a failure must not keep the label stale on the other pull requests.
+set_label() {
+  if gh pr edit "$1" "$2" "$label" > /dev/null; then line+=" (label $3)"; else
+    line+=" (label NOT $3)"
+    echo "::error::The label '$label' of #$1 could not be changed. Does it exist? Run the routine 'labels'."
+    fail=1
+  fi
+}
 while IFS=$'\t' read -r pr sha has_label reason; do
   [ -n "$pr" ] || continue
   if [ -z "$reason" ] && ! reason="$(problem "$pr" "$sha")"; then
@@ -87,10 +95,10 @@ while IFS=$'\t' read -r pr sha has_label reason; do
   fi
   if [ -z "$reason" ]; then
     line="#$pr finished"
-    if [ "$has_label" = false ]; then gh pr edit "$pr" --add-label "$label" > /dev/null; line+=" (label added)"; fi
+    if [ "$has_label" = false ]; then set_label "$pr" --add-label added; fi
   else
     line="#$pr not finished: $reason"
-    if [ "$has_label" = true ]; then gh pr edit "$pr" --remove-label "$label" > /dev/null; line+=" (label removed)"; fi
+    if [ "$has_label" = true ]; then set_label "$pr" --remove-label removed; fi
   fi
   report+="- $line"$'\n'
 done <<<"$prs"

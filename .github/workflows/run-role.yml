@@ -222,7 +222,7 @@ jobs:
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
   # Not a session: a script, not Claude, decides which pull requests are finished. Also runs when a
-  # session failed, so the label never stays on a pull request that is no longer finished.
+  # session failed, so that the label does not stay on what is no longer finished.
   ready-to-merge:
     needs: [start, tester, reviewer]
     if: ${{ !cancelled() && needs.start.outputs.routine == 'vet-prs' }}

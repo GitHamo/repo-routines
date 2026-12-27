@@ -250,7 +250,7 @@ api_command() {
     "issues/$number") filter="(.issues + .pull_requests)[] | $one | rest_any" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
     "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}})" ;;
-    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, user: {login: .author}})" ;;
+    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, submitted_at, user: {login: .author}})" ;;
     "issues/$number/dependencies/blocked_by")
       filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue)" ;;
     commits/*/check-runs)

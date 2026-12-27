@@ -3,7 +3,8 @@
 # and checks the results, then runs the kit's scripts against a fake GitHub and a local git
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
-#        fake-github, labels, delivery, vet-prs. Default: all.
+#        fake-github, labels, delivery, vet-prs,
+#        ready-to-merge. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -17,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery vet-prs " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery vet-prs ready-to-merge " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -81,7 +82,7 @@ for policy in "$KIT"/policies/*.yml; do
 
   if [[ " $(yq -r '.routines.vet-prs.roles | join(" ")' "$KIT/contracts/routines.yml") " == *" $ROLE "* ]]; then
     check "vet-prs never changes code: its roles cannot write contents, commit or push" '[ "$(yq -r .github.contents "$policy")" = read ] && denied="${args#*--disallowedTools}" && grep -qF "Bash(git commit *)" <<<"$denied" && grep -qF "Bash(git push *)" <<<"$denied"'
-    check "it judges before it reads comments" 'grep -qF "Judge before you read what others said" <<<"$prompt"'
+    check "it judges before it reads comments" 'grep -qF "Judge before you read what others said" <<<"$prompt" && grep -qF "do not look for markers on them" <<<"$prompt"'
   fi
 
   if [ "$ROLE" = implementer ]; then
@@ -131,6 +132,8 @@ if wanted labels; then source "$KIT/tests/labels.sh"; fi
 if wanted delivery; then source "$KIT/tests/deliver.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/vet-prs.sh
 if wanted vet-prs; then source "$KIT/tests/vet-prs.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/ready-to-merge.sh
+if wanted ready-to-merge; then source "$KIT/tests/ready-to-merge.sh"; fi
 
 echo
 if [ "$fail" = 0 ]; then echo "selftest passed"; else echo "selftest FAILED"; fi

@@ -82,7 +82,7 @@ given_github() {
             .checks |= map(known("check"; ["name", "status", "conclusion"]) | result)
           | .suites |= map(known("suite"; ["app", "status", "conclusion"]) | result)
           | .statuses |= map(known("status"; ["context", "state"]))
-          | .reviews |= map(known("review"; ["author", "body"]) | { author: "owner", body: "" } + .))) }
+          | .reviews |= map(known("review"; ["author", "body", "submitted_at"]) | { author: "owner", body: "", submitted_at: stamp(.number // 0) } + .))) }
     | .labels = (.labels + [(.issues, .pull_requests)[].labels[]] | unique | map({ name: ., color: "ededed", description: "" }))
     | ($refs | split("\n") | map(split(" ") | {(.[0]): .[1]}) | add) as $tips
     | def of_commit($list): [.pull_requests[] | (.sha // $tips[.head]) as $sha | .number as $n | .[$list][]

@@ -55,30 +55,25 @@ tester-prs tester
 reviewer-prs reviewer
 fixer implementer'
 
-# The commits of pull request $2 that role $1 has judged, from the markers in its comments and
-# reviews (contracts/markers.md), one per line. Anyone can write a marker, so only those written with
-# the job's own token count. Needs gh.
-judged_revisions() {
-  local role="$1" pr="$2" repo names old new filter comments reviews
+# Did role $1 judge commit $3 of pull request $2 last? Prints true or false, from the newest marker in
+# its comments and reviews (contracts/markers.md): the verdict labels say what that judgement was.
+# Anyone can write a marker, so only those written with the job's own token count. Needs gh.
+judged_last() {
+  local role="$1" pr="$2" sha="$3" repo names old new filter comments reviews revision
   repo="$(config_get repo)"
   names="$role"
   while read -r old new; do
     if [ "$new" = "$role" ]; then names+="|$old"; fi
   done <<<"$renamed_roles"
-  filter='.[] | select(.user.login == "github-actions[bot]") | .body // ""
-    | scan("<!-- *routine:(?:'"$names"') +item:pr#'"$pr"' +rev:([0-9a-f]{12,40}) *-->") | .[0]'
+  # One line per marker: when it was written, and its revision.
+  # shellcheck disable=SC2016  # $at belongs to jq
+  filter='.[] | select(.user.login == "github-actions[bot]") | (.submitted_at // .created_at) as $at
+    | (.body // "") | split("\n")[]
+    | scan("^\\s*<!-- *routine:(?:'"$names"') +item:pr#'"$pr"' +rev:([0-9a-f]{12,40}) *-->\\s*$") | "\($at) \(.[0])"'
   comments="$(gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" --jq "$filter")" || return 1
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews?per_page=100" --jq "$filter")" || return 1
-  printf '%s\n' "$comments" "$reviews"
-}
-
-# Is commit $1 one of the (short) revisions in $2?
-is_revision() {
-  local revision
-  while IFS= read -r revision; do
-    if [ -n "$revision" ] && [[ "$1" == "$revision"* ]]; then return 0; fi
-  done <<<"$2"
-  return 1
+  revision="$(printf '%s\n' "$comments" "$reviews" | LC_ALL=C sort | tail -n 1 | cut -d ' ' -f 2)"
+  if [ -n "$revision" ] && [[ "$sha" == "$revision"* ]]; then echo true; else echo false; fi
 }
 
 # Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.

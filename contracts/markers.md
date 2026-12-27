@@ -14,10 +14,13 @@ Every comment, review and issue a routine writes ends with a hidden marker on it
   issue, its `updatedAt` timestamp from `gh issue view --json updatedAt`.
 
 Before acting on an item, look for your own latest marker on it:
-- Same revision: you already handled this version. Skip it, unless the run was started for this item or
-  a script chose it for you.
+- Same revision: you already handled this version. Skip it, unless the run was started for this item.
 - Older revision: the item changed. Handle it again and write a new marker.
 - None: handle it.
+
+Pull requests listed in your prompt under "Pull requests for this session" are different: a script already
+checked the markers. Handle each one, and do not look for markers on them; that would show you what others
+said before you have a verdict.
 
 auditor must search open **and closed** issues for its `finding:` slug before opening a new
 issue, and must not reopen or duplicate a finding that a human closed. Markers written under its

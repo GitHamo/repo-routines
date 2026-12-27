@@ -36,7 +36,7 @@ The input is still called `role`, and the v3 role names still work: `auditor`, `
 `routines_enabled`; starting another one ends without changes.
 
 `vet-prs` tests and reviews the open pull requests whose latest commit has no verdict yet, whoever made
-them; drafts, Dependabot and pull requests into other branches are left alone. Then
+them; drafts, Dependabot, forks and pull requests into other branches are left alone. Then
 `scripts/ready-to-merge.sh`, not Claude, looks at every open pull request and sets `ready-to-merge` on
 the finished ones: both verdicts passed on the latest commit, CI green, no conflicts, not a draft. A pull
 request that triggers no CI counts as green. The script removes the label where a condition no longer
