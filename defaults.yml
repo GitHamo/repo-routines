@@ -34,6 +34,7 @@ labels:                       # role vocabulary -> label names in this repo
   ready_for_human: ready-for-human  # a human does this work; every role skips it
   ready_to_merge: ready-to-merge    # a finished pull request; set only by a kit script
   wontfix: wontfix
+  planning_map: "wayfinder:map"     # an issue that only plans other issues; never picked. Not created by the label sync
   size_s: "size:S"
   size_m: "size:M"
   size_l: "size:L"

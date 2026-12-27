@@ -18,7 +18,8 @@
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }],
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
-#         statuses: [{ context: ci, state: pending }], reviews: [{ author: ann, body: Hi }] }
+#         statuses: [{ context: ci, state: pending }], closes: [5], reviews: [{ author: ann, body: Hi }] }
+# closes: issues linked to it on GitHub; the text of a pull request makes no link here.
 # A pull request's sha is the tip of its head branch on the remote unless it is given. Its checks,
 # suites and statuses belong to the commit that is the sha now: push first, then describe. Later commits have none.
 # shellcheck disable=SC2034  # output and status are read by the tests
@@ -77,7 +78,7 @@ given_github() {
     | { labels: (.labels // []),
         issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues"]) | { blocked_by: [], sub_issues: [] } + item)),
         pull_requests: (.pull_requests // [] | map(
-          known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews"])
+          known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews", "closes"])
           | if .head and .base then . else error("given_github: a pull request needs head and base") end
           | { draft: false, fork: false, merged_at: null, mergeable: true, sha: null, checks: [], suites: [], statuses: [], reviews: [] } + item
           | def result: { status: "completed" } + . | { conclusion: (if .status == "completed" then "success" else null end) } + .;

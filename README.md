@@ -49,13 +49,19 @@ named only in text into links ("Blocked by #12", or a list under a heading "Bloc
 comment of a project member or routine), then sets or removes the label. An issue that has the label
 without any known blocker gets `needs-decision` and one question.
 
+`scripts/pick-issue.sh`, not Claude, picks the issue to work on: ready, size S or M, and nothing in the way
+(an open blocker, pull request or sub-issue, a question for you, human work, a planning map). The order is always
+the same: shortlist, size, bug, number of issues waiting behind it, age. A blocker takes the rank of the best
+issue that waits behind it. The report names the pick and why other ready issues were left out. An issue
+you give skips the order and the size limit, but not the other conditions. `resolve-issue` will use it.
+
 ## Roles
 
 | Role | Does | GitHub access |
 |---|---|---|
 | `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
 | `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `ready` / `needs-info` | read code, write issues |
-| `planner` | Sizes ready issues and records blockers | write issues |
+| `planner` | Sizes ready issues that have no size, suggests a split for size L, and records blockers | write issues |
 | `implementer` | One ready issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
 | `tester` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |

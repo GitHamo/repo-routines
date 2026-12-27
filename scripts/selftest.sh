@@ -3,7 +3,7 @@
 # and checks the results, then runs the kit's scripts against a fake GitHub and a local git
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
-#        fake-github, labels, delivery, vet-prs, ready-to-merge, blocked, template. Default: all.
+#        fake-github, labels, delivery, vet-prs, ready-to-merge, blocked, pick, template. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -17,7 +17,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery vet-prs ready-to-merge blocked template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery vet-prs ready-to-merge blocked pick template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -135,6 +135,8 @@ if wanted vet-prs; then source "$KIT/tests/vet-prs.sh"; fi
 if wanted ready-to-merge; then source "$KIT/tests/ready-to-merge.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/blocked.sh
 if wanted blocked; then source "$KIT/tests/blocked.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/pick.sh
+if wanted pick; then source "$KIT/tests/pick.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/template.sh
 if wanted template; then source "$KIT/tests/template.sh"; fi
 

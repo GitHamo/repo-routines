@@ -37,6 +37,11 @@ or `.routines/overrides/`.
   the end of `triage-issues`: it turns a blocker named only in text ("Blocked by #12", or a list under such
   a heading) into a link, sets and removes the label, and asks one question about an issue with the label
   but without a known blocker. The planner no longer touches the label.
+- A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
+  rank of the best issue behind it. Issues that block each other in a circle are reported. Used by
+  `resolve-issue` once that is built.
+- The planner only sizes ready issues without a size, and keeps the sizes you set.
+- New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
 ## v3.0.0

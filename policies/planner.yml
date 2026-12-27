@@ -1,5 +1,5 @@
 role: planner
-summary: Sizes ready issues and records what blocks them. Never touches code.
+summary: Sizes ready issues that have no size and records what blocks them. A script picks the issue. Never touches code.
 
 github:                     # must match every planner session in run-role.yml
   contents: read

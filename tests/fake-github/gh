@@ -63,6 +63,7 @@ shapes='
   def cli_issue: cli_shared + {state: (.state | ascii_upcase), url: url("issues")};
   def cli_pr: cli_shared + {state: (if .merged_at then "MERGED" else .state | ascii_upcase end), url: url("pull"),
     isDraft: .draft, headRefName: .head, baseRefName: .base, headRefOid: sha, mergedAt: .merged_at,
+    closingIssuesReferences: (.closes // [] | map({number: ., url: "https://github.com/\($repo)/issues/\(.)"})),
     isCrossRepository: .fork, mergeable: (if .mergeable then "MERGEABLE" else "CONFLICTING" end)};
   # An id is not the number, so a call that mixes them up fails.
   def id: 7000000 + .number;
@@ -70,7 +71,8 @@ shapes='
   # $issues: all issues. Only open blockers count in blocked_by, all of them in total_blocked_by.
   def rest_issue($issues): (.blocked_by | map(. as $n | $issues[] | select(.number == $n))) as $blockers
     | rest_shared + {html_url: url("issues"), comments: (.comments | length), issue_dependencies_summary: {
-        blocked_by: ($blockers | map(select(.state == "open")) | length), total_blocked_by: ($blockers | length)}};
+        blocked_by: ($blockers | map(select(.state == "open")) | length), total_blocked_by: ($blockers | length)},
+        sub_issues_summary: {total: (.sub_issues | length)}};
   def rest_pr: rest_shared + {html_url: url("pull"), draft, merged_at, mergeable,
     head: {ref: .head, sha: sha, repo: {full_name: (if .fork then "fork/project" else $repo end)}},
     base: {ref: .base, repo: {full_name: $repo}}};
