@@ -62,15 +62,16 @@ reviewer-prs reviewer
 fixer implementer
 NAMES
   while read -r old new; do
-    if [ "$(NAME="$old" yq -r '.labels | has(strenv(NAME))' "$cfg")" = true ]; then
-      found+=" labels.$old -> $new;"
+    if [ "$(NAME="$old" yq -r 'eval("." + strenv(NAME)) != null' "$cfg")" = true ]; then
+      found+=" $old -> $new;"
     fi
   done <<'NAMES'
-verified labels.ready
-todo labels.shortlist, or labels.ready if that label means that triage is finished
-human labels.needs_decision for questions to you, labels.ready_for_human for work a human does
+labels.verified labels.ready
+labels.todo labels.shortlist, or labels.ready if that label means that triage is finished
+labels.human labels.needs_decision for questions to you, labels.ready_for_human for work a human does
+limits.todo_wip nothing: remove it, the planner no longer fills a queue
 NAMES
   [ -n "$found" ] || return 0
-  echo "::error::Names changed in the kit. Update .routines/config.yml (roles_enabled, models, labels) and .routines/overrides/:$found"
+  echo "::error::Names changed in the kit. Update .routines/config.yml (roles_enabled, models, labels, limits) and .routines/overrides/:$found"
   return 1
 }

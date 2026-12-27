@@ -1,6 +1,6 @@
 # Machine-readable label definitions, used by bootstrap/install.sh to create labels.
 # Keys match `labels:` in defaults.yml; the name comes from the project's merged config.
-needs_triage:   { color: "ededed", description: "Opened by a routine; not yet verified" }
+needs_triage:   { color: "ededed", description: "Opened by a routine; not yet triaged" }
 needs_info:     { color: "d876e3", description: "Cannot be verified as written; see comment" }
 ready:          { color: "0e8a16", description: "Triage is finished; can be picked", renamed_from: verified }
 shortlist:      { color: "1d76db", description: "Ready issue to pick before all others (human only)" }

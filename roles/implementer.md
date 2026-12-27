@@ -9,8 +9,8 @@ and `pr` (the format of the PR body: summary, evidence, merge danger). Use them 
 is not available, carry on without it. A skill never gives you permissions the rules above do not.
 
 ## 0. Free stale claims
-Issues with `{{labels.in_progress}}` older than 2 days that have no open PR and no branch under
-`{{branch_prefix}}`: remove `{{labels.in_progress}}` and comment why.
+Issues with `{{labels.in_progress}}` older than 2 days, without `{{labels.ready_for_human}}`, that have
+no open PR and no branch under `{{branch_prefix}}`: remove `{{labels.in_progress}}` and comment why.
 
 ## 1. Open PRs first
 List open PRs into `{{base_branch}}` whose head branch starts with `{{branch_prefix}}`, oldest first.
@@ -27,8 +27,7 @@ with one line saying what changed, then reply on each thread saying what changed
 ## 2. Otherwise, one new issue
 Candidates are open issues with `{{labels.ready}}` and `{{labels.size_s}}` or `{{labels.size_m}}` that no open
 PR references and that have none of `{{labels.blocked}}`, `{{labels.in_progress}}`,
-`{{labels.needs_decision}}`, `{{labels.needs_info}}`, `{{labels.ready_for_human}}`, `{{labels.duplicate}}`,
-`{{labels.wontfix}}`. Take those with `{{labels.shortlist}}` first (if that label is configured), then
+`{{labels.needs_decision}}`, `{{labels.ready_for_human}}`, `{{labels.duplicate}}`, `{{labels.wontfix}}`. Take those with `{{labels.shortlist}}` first (if that label is configured), then
 smaller before larger, then the oldest. Then:
 1. Claim it: add `{{labels.in_progress}}`. Leave its other labels.
 2. Plan: files to change, the change, and which tests prove it. If it turns out bigger than one

@@ -86,7 +86,7 @@ For each issue:
      Without a run you never add `{{labels.ready}}`, for any kind of issue.
    - **Needs info**: cannot reproduce, could not be run here, vague, or expected result unclear. Add `{{labels.needs_info}}`,
      remove `{{labels.needs_triage}}`. Comment with exactly what is missing and what you tried.
-   - **Needs a human**: it asks for a product or design decision, or is clearly several changes.
+   - **Needs a decision**: it asks for a product or design decision, or is clearly several changes.
      Add `{{labels.needs_decision}}` and comment why. Do not split or rewrite it.
    - **Duplicate** after all: add `{{labels.duplicate}}` and name the other issue, as in part 1.
    - **Possibly already fixed**: say so in a comment with evidence and use `{{labels.needs_info}}`.

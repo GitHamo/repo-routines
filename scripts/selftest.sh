@@ -101,23 +101,21 @@ yq '.roles_enabled = ["tester-extra"]' .routines/config.yml > "$work/partial.yml
 : > "$work/out"
 run_config "$work/partial.yml" > /dev/null
 check "a role is enabled only by its exact name" 'grep -qx "enabled=false" "$work/out"'
-old_names="reviewer-scan tester-issues tester-prs reviewer-prs fixer"
-# Every old name is in the message with its replacement.
-names_replacements() {
-  local pair
-  for pair in "reviewer-scan -> auditor" "tester-issues -> triager" "tester-prs -> tester" "reviewer-prs -> reviewer" "fixer -> implementer"; do
-    grep -qF " $pair;" "$work/msg" || return 1
-  done
+renames=("reviewer-scan -> auditor" "tester-issues -> triager" "tester-prs -> tester" "reviewer-prs -> reviewer" "fixer -> implementer")
+old_names="${renames[*]%% *}"
+message_lists_renames() {
+  local rename
+  for rename in "${renames[@]}"; do grep -qF " $rename;" "$work/msg" || return 1; done
 }
 NAMES="$old_names" yq '.roles_enabled += (strenv(NAMES) | split(" "))' .routines/config.yml > "$work/old-enabled.yml"
-check "old names in roles_enabled stop the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && names_replacements'
+check "old names in roles_enabled stop the run" '! run_config "$work/old-enabled.yml" > "$work/msg" && message_lists_renames'
 NAMES="$old_names" yq '.models = (strenv(NAMES) | split(" ") | map({"key": ., "value": "opus"}) | from_entries)' .routines/config.yml > "$work/old-model.yml"
-check "old names in models stop the run" '! run_config "$work/old-model.yml" > "$work/msg" && names_replacements'
+check "old names in models stop the run" '! run_config "$work/old-model.yml" > "$work/msg" && message_lists_renames'
 for name in $old_names; do : > ".routines/overrides/$name.md"; done
-check "old override files stop the run" '! run_config .routines/config.yml > "$work/msg" && names_replacements'
+check "old override files stop the run" '! run_config .routines/config.yml > "$work/msg" && message_lists_renames'
 for name in $old_names; do rm ".routines/overrides/$name.md"; done
-yq '.labels += {"verified": "a", "todo": "b", "human": "c"}' .routines/config.yml > "$work/old-labels.yml"
-check "old label settings stop the run" '! run_config "$work/old-labels.yml" > "$work/msg" && grep -qF "labels.verified -> labels.ready;" "$work/msg" && grep -qF "labels.todo -> labels.shortlist" "$work/msg" && grep -qF "labels.human -> labels.needs_decision" "$work/msg"'
+yq '.labels += {"verified": "a", "todo": "b", "human": "c"} | .limits.todo_wip = 3' .routines/config.yml > "$work/old-labels.yml"
+check "old label and limit settings stop the run" '! run_config "$work/old-labels.yml" > "$work/msg" && grep -qF "labels.verified -> labels.ready;" "$work/msg" && grep -qF "labels.todo -> labels.shortlist" "$work/msg" && grep -qF "labels.human -> labels.needs_decision" "$work/msg" && grep -qF "limits.todo_wip -> " "$work/msg"'
 fi
 
 # shellcheck source-path=SCRIPTDIR source=../tests/world.sh

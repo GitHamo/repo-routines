@@ -13,7 +13,8 @@ rename a label that your role does not own. Names below are this repository's ac
 → closed by a merged PR (only a human merges).
 
 A human may add `{{labels.ready}}` at any point, also to an issue without a type label. The issue is
-then ready: do not triage it again, and do not ask who added the label.
+then ready, even if it still carries `{{labels.needs_triage}}` or `{{labels.needs_info}}`: do not triage
+it again, and do not ask who added the label.
 
 Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
 or work on it, whatever other labels it has. A pull request made for it is handled like any other.
