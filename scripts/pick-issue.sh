@@ -18,15 +18,15 @@ trap 'rm -rf "$work"' EXIT
 
 gh api --paginate "repos/$repo/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))' > "$work/issues.json"
 
-# numbers SUMMARY: the issues that have such links; the list already says so, which saves many questions.
-numbers() { jq -r --arg field "$1" --arg total "$2" '.[] | select((.[$field] // {})[$total] != 0) | .number' "$work/issues.json" | tr -d '\r'; }
+# issues_with SUMMARY TOTAL: the issues that have such links; the list already says so, which saves many questions.
+issues_with() { jq -r --arg field "$1" --arg total "$2" '.[] | select((.[$field] // {})[$total] != 0) | .number' "$work/issues.json" | tr -d '\r'; }
 
-blocked="$(numbers issue_dependencies_summary total_blocked_by)"
+blocked="$(issues_with issue_dependencies_summary total_blocked_by)"
 for issue in $blocked; do
   gh api --paginate "repos/$repo/issues/$issue/dependencies/blocked_by?per_page=100" \
     --jq ".[] | select(.state == \"open\") | {issue: \"$issue\", id, url: .html_url}" >> "$work/blockers"
 done
-parents="$(numbers sub_issues_summary total)"
+parents="$(issues_with sub_issues_summary total)"
 for issue in $parents; do
   gh api --paginate "repos/$repo/issues/$issue/sub_issues?per_page=100" --jq ".[] | select(.state == \"open\") | $issue" >> "$work/parents"
 done
@@ -52,9 +52,9 @@ result="$(jq -n --slurpfile issues "$work/issues.json" --slurpfile blockers "$wo
          ) as $n (.; .[$n] = $pr.number)))}' |
   jq --argjson labels "$labels" --arg given "$number" -f "$KIT/scripts/rank-issues.jq")"
 
-ask() { jq -r "$1" <<<"$result" | tr -d '\r'; }
-issue="$(ask '.candidates[0].number // ""')"
-report="$(ask '
+from_result() { jq -r "$1" <<<"$result" | tr -d '\r'; }
+issue="$(from_result '.candidates[0].number // ""')"
+report="$(from_result '
   if .candidates != [] then "Picked #\(.candidates[0].number): \(.candidates[0].why)." else empty end,
   (.candidates[1:] | select(. != []) | "Next in line: " + (map("#\(.number)") | join(", ")) + "."),
   (.left_out | select(. != []) | "Left out:", (.[] | "- #\(.number): \(.reasons | join("; "))"))')"
@@ -63,7 +63,7 @@ if [ -n "$number" ]; then
   [ -n "$issue" ] || echo "::warning::Nothing was done for the given issue #$number: $(sed -n 's/^- #[0-9]*: //p' <<<"$report")"
 else
   [ -n "$issue" ] || { report="No issue can be picked."${report:+$'\n'$report}; echo "::notice::No issue can be picked; the run ends without changes."; }
-  more="$(ask '(.not_ready | select(. > 0) | "Open issues that are not ready: \(.)."),
+  more="$(from_result '(.not_ready | select(. > 0) | "Open issues that are not ready: \(.)."),
     (.circles[] | "These issues block each other in a circle, so none can start: \(map("#\(.)") | join(", ")).")')"
   report+="${more:+$'\n'$more}"
 fi

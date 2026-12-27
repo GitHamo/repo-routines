@@ -41,11 +41,11 @@
     | ([$circles[] | select(index($n))][0]) as $circle
     | {number: $n, created_at, size: $size, bug: labelled("type_bug"), shortlisted: labelled("shortlist"), ready: labelled("ready"),
        waiting: ($behind[$n | tostring] | length),
-       blocked: (if $circle then ["these issues block each other in a circle: \($circle | list)"]
+       blocked_reasons: (if $circle then ["these issues block each other in a circle: \($circle | list)"]
          elif $blockers != [] then ["blocked by \($blockers | map(if $number_of[.id | tostring] then "#\($number_of[.id | tostring])" else .url end) | join(", "))"]
          else [] end),
        in_circle: ($circle != null),
-       other: [
+       other_reasons: [
          (if labelled("ready") then empty else "not ready" end),
          (if labelled("needs_decision") then "a question waits for the owner" else empty end),
          (if labelled("ready_for_human") then "a human does this work" else empty end),
@@ -61,14 +61,14 @@
 | . as $all
 | (map({key: (.number | tostring), value: .}) | from_entries) as $issue
 | map(select($given == "" or (.number | tostring) == $given)) as $asked
-| {candidates: [$asked[] | select(.blocked == [] and .other == [])
+| {candidates: [$asked[] | select(.blocked_reasons == [] and .other_reasons == [])
       | .number as $n
-      | ([$behind[$n | tostring][] | $issue[tostring] | select(.other == [] and (.in_circle | not))] | min_by([.rank, .number])) as $best
-      | if $best and $best.rank < .rank then . + {rank: $best.rank, as: $best.number} else . end]
+      | ([$behind[$n | tostring][] | $issue[tostring] | select(.other_reasons == [] and (.in_circle | not))] | min_by([.rank, .number])) as $best
+      | if $best and $best.rank < .rank then . + {rank: $best.rank, ranks_as: $best.number} else . end]
     | sort_by([.rank, -.waiting, .created_at, .number])
     | map({number, why: ([(if .shortlisted then "shortlist" else empty end), (if .size then "size \(.size)" else "no size" end),
           (if .bug then "bug" else empty end), (.waiting | plural("issue waits behind it"; "issues wait behind it")),
-          (if .as then "ranks as #\(.as)" else empty end)] | join(", "))}),
-   left_out: [$asked[] | select((.ready or $given != "") and (.blocked + .other) != []) | {number, reasons: (.blocked + .other)}] | sort_by(.number),
+          (if .ranks_as then "ranks as #\(.ranks_as)" else empty end)] | join(", "))}),
+   left_out: [$asked[] | select((.ready or $given != "") and (.blocked_reasons + .other_reasons) != []) | {number, reasons: (.blocked_reasons + .other_reasons)}] | sort_by(.number),
    not_ready: ($all | map(select(.ready | not)) | length),
    $circles}

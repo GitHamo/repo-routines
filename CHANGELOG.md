@@ -40,7 +40,8 @@ or `.routines/overrides/`.
 - A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
   rank of the best issue behind it. Issues that block each other in a circle are reported. Used by
   `resolve-issue` once that is built.
-- The planner only sizes ready issues without a size, and keeps the sizes you set.
+- The planner sizes only ready issues without a size, and keeps the sizes you set. It still looks for blockers
+  of the others.
 - New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
