@@ -47,7 +47,7 @@ for policy in "$KIT"/policies/*.yml; do
   args="$(ARGS_FILE="$work/argv" bash "$KIT/scripts/build-args.sh" 2>"$work/notices")"
   mapfile -d '' -t argv < "$work/argv"
 
-  check "prompt names role and repo" 'grep -q "^# Routine run: $ROLE for example/project" <<<"$prompt"'
+  check "prompt names role and repo" 'grep -q "^# Session: $ROLE for example/project" <<<"$prompt"'
   check "without a number the role picks its own work" '! grep -q "given item: " <<<"$prompt"'
   check "prompt names the given number" 'grep -qF "given item: **#12**" <<<"$(NUMBER=12 bash "$KIT/scripts/build-prompt.sh")"'
   check "prompt includes role file" 'grep -qF "$(head -1 "$KIT/roles/$ROLE.md")" <<<"$prompt"'

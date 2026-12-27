@@ -1,7 +1,7 @@
 role: implementer
 summary: Takes one ready issue (or one PR with open feedback) and commits one focused change. The only role that writes code. It never pushes; a kit step after the run pushes the branch and opens the PR.
 
-github:                     # must match the implementer job in run-role.yml
+github:                     # must match every implementer session in run-role.yml
   contents: write
   issues: write
   pull-requests: write

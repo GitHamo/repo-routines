@@ -76,6 +76,9 @@ while IFS= read -r routine; do
     echo "FAIL $routine: has sessions, but contracts/routines.yml says it is not built"; fail=1
   fi
 done < <(yq -r '.routines | keys | .[]' "$routines")
+if [ "$(yq -r '.routines | keys | sort | join(" ")' "$routines")" != "$(yq -r '.routines_enabled | sort | join(" ")' "$KIT/defaults.yml")" ]; then
+  echo "FAIL defaults.yml routines_enabled must list every routine of contracts/routines.yml"; fail=1
+fi
 
 # Every Skill(<name>) a policy allows must be listed in contracts/skills.yml, because the host
 # installs exactly that list. (grep keeps this check independent of the yq flavour.)

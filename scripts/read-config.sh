@@ -19,7 +19,6 @@ export ROUTINES_CONFIG="$cfg"
 
 refuse_old_names "$cfg" || exit 1
 
-out() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
 out php "$(yq -r '.runtime.php // ""' "$cfg")"
 out php_extensions "$(yq -r '(.runtime.php_extensions // []) | join(", ")' "$cfg")"
 out node "$(yq -r '.runtime.node // ""' "$cfg")"

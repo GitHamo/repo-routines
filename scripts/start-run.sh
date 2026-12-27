@@ -13,7 +13,6 @@ number="${NUMBER:-}"
 routines="$KIT/contracts/routines.yml"
 project="${PROJECT_CONFIG:-.routines/config.yml}"
 
-out() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
 stop() { echo "::error::$1"; exit 1; }
 end_without_changes() { echo "::notice::$1"; out routine ""; out number ""; exit 0; }
 known() { NAME="$1" yq -e '.routines | has(strenv(NAME))' "$routines" > /dev/null 2>&1; }
@@ -42,6 +41,7 @@ unset ROUTINES_CONFIG
 cfg="$(routines_config)"
 refuse_old_names "$cfg" || exit 1
 
+[ "$(yq -r '.routines_enabled | tag' "$cfg")" = '!!seq' ] || stop "routines_enabled in $project must be a list, such as [triage-issues]"
 enabled=false
 while IFS= read -r name; do
   if is_v3_name "$name"; then
@@ -50,7 +50,7 @@ while IFS= read -r name; do
   fi
   known "$name" || stop "routines_enabled in $project names an unknown routine: '$name'"
   if [ "$name" = "$routine" ]; then enabled=true; fi
-done < <(yq -r '(.routines_enabled // [])[]' "$cfg")
+done < <(yq -r '.routines_enabled[]' "$cfg")
 
 if [ "$routine" != labels ]; then
   [ "$enabled" = true ] || end_without_changes "The routine '$routine' is not in routines_enabled for this repository. Nothing was changed."

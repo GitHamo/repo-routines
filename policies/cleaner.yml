@@ -1,7 +1,7 @@
 role: cleaner
 summary: Deletes stale automation branches whose PR is merged or closed. Reports only until config cleaner.delete is true.
 
-github:                     # must match the cleaner job in run-role.yml
+github:                     # must match every cleaner session in run-role.yml
   contents: write
   pull-requests: read
 

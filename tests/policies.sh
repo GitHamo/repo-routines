@@ -47,6 +47,9 @@ check "a session of a routine that is not built" 'complains "triage-issues:"'
 fresh_kit
 change contracts/routines.yml '.routines.vet-prs.roles = ["tester", "checker"]'
 check "a routine that names an unknown role" 'complains "vet-prs: unknown role"'
+fresh_kit
+change defaults.yml '.routines_enabled -= ["vet-prs"]'
+check "a routine missing from the defaults" 'complains "defaults.yml routines_enabled"'
 
 echo "== policies: the order of roles in a routine"
 # vet-prs as it could be built: the tester, then the reviewer.

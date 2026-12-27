@@ -20,6 +20,9 @@ routines_config() {
   printf '%s\n' "$merged"
 }
 
+# Writes a step output: out NAME VALUE.
+out() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
+
 # Value of a dotted config path, or empty.
 config_get() {
   local key="$1" cfg

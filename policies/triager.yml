@@ -1,7 +1,7 @@
 role: triager
 summary: Sorts new issues (type, duplicate, or a question for you), then reproduces them on the base branch and marks each ready or needs-info. May write throwaway tests locally; never commits.
 
-github:                     # must match the triager job in run-role.yml
+github:                     # must match every triager session in run-role.yml
   contents: read
   issues: write
 

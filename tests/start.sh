@@ -73,6 +73,11 @@ for name in audit-codebase cleaner vet-prs; do
 done
 start labels
 check "the label sync needs no enabling" 'starts labels'
+for value in '"triage-issues"' null; do
+  set_config ".routines_enabled = $value"
+  start triage-issues
+  check "routines_enabled: $value is not a list and stops the run" 'stops "must be a list"'
+done
 set_config '.routines_enabled = ["triage"]'
 start triage-issues
 check "a misspelled routine in the config stops the run" 'stops "triage"'

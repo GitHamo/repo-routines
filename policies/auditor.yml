@@ -1,7 +1,7 @@
 role: auditor
 summary: Scans the whole codebase for problems and opens a few well-evidenced issues. Never changes code.
 
-github:                     # must match the auditor job in run-role.yml
+github:                     # must match every auditor session in run-role.yml
   contents: read
   issues: write
 

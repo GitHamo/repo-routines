@@ -16,7 +16,7 @@ run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-$repo}/ac
 section() { printf '\n\n---\n\n## %s\n\n' "$1"; }
 
 cat <<EOF
-# Routine run: ${ROLE} for ${repo}
+# Session: ${ROLE} for ${repo}
 
 You are the **${ROLE}** for the GitHub repository **${repo}**.
 Started $(date -u +%Y-%m-%dT%H:%MZ) (UTC). Run: ${run_url}. Routines kit: ${kit_version}.
