@@ -40,6 +40,9 @@ scripts/                           engine scripts + check-policies.sh + selftest
 bootstrap/install.sh               adds routines to a project
 bootstrap/templates/               the project's routines.yml and config.yml starting points
 tests/fixtures/                    a fake project used by selftest.sh
+tests/fake-github/gh               a fake GitHub command line for selftest.sh
+tests/world.sh                     sets up the fake GitHub and a local git remote for a test
+tests/*.sh                         the tests that use them, run by selftest.sh
 ```
 
 ## What a project contains
@@ -141,8 +144,13 @@ green before projects move to the new version.
 
 ```bash
 scripts/check-policies.sh   # each job's permissions == its policy's github: section
-scripts/selftest.sh         # builds every role's prompt and tool list against tests/fixtures
+scripts/selftest.sh         # prompts, tool lists and scripts against tests/fixtures, without network
+scripts/selftest.sh delivery fake-github   # only some parts; a role name is also a part
 ```
+
+A test of a script describes GitHub in YAML, runs the script and reads back what it changed; see
+`tests/world.sh` and `tests/deliver.sh`. The fake `gh` knows only the calls the kit's tests need: any
+other call fails the test, so add it to `tests/fake-github/gh` when a script starts to use it.
 
 Both run in `kit-ci.yml`, together with actionlint and shellcheck. When you change a role's
 GitHub access, change `policies/<role>.yml` and its job in `run-role.yml` together.

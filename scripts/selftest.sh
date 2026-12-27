@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds the config, prompt and Claude args for every role against tests/fixtures
-# and checks the results. Runs locally and in the kit's CI. Needs mikefarah yq v4.
-# shellcheck disable=SC2016,SC2034  # checks are eval'd strings that use variables set in the loop
+# and checks the results, then runs the kit's scripts against a fake GitHub and a local git
+# remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
+# Usage: selftest.sh [part...]   Parts: a role name, config-names, fake-github, delivery. Default: all.
+# Needs git, jq and mikefarah yq v4.
+# shellcheck disable=SC2001,SC2016,SC2031,SC2034  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export KIT
@@ -11,11 +14,24 @@ cp -R "$KIT/tests/fixtures/." "$work/"
 cd "$work"
 export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
+parts=" $* "
+for part in "$@"; do
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names fake-github delivery " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+done
+wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
+
 fail=0
-check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; fail=1; fi; }
+output=""   # of the last kit script, set by run_kit
+check() {
+  if eval "$2"; then echo "  ok    $1"; return; fi
+  echo "  FAIL  $1"
+  [ -z "$output" ] || sed 's/^/        | /' <<<"$output"
+  fail=1
+}
 
 for policy in "$KIT"/policies/*.yml; do
   ROLE="$(basename "$policy" .yml)"
+  wanted "$ROLE" || continue
   export ROLE
   echo "== $ROLE"
   unset ROUTINES_CONFIG
@@ -73,6 +89,7 @@ for policy in "$KIT"/policies/*.yml; do
   fi
 done
 
+if wanted config-names; then
 echo "== role names in a project's config"
 export ROLE=tester
 unset ROUTINES_CONFIG
@@ -88,6 +105,14 @@ check "old name in models stops the run" '! run_config "$work/old-model.yml" > "
 : > .routines/overrides/tester-issues.md
 check "old override file stops the run" '! run_config .routines/config.yml > "$work/msg" && grep -qF "tester-issues -> triager" "$work/msg"'
 rm .routines/overrides/tester-issues.md
+fi
+
+# shellcheck source-path=SCRIPTDIR source=../tests/world.sh
+source "$KIT/tests/world.sh"
+# shellcheck source-path=SCRIPTDIR source=../tests/fake-github.sh
+if wanted fake-github; then source "$KIT/tests/fake-github.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/deliver.sh
+if wanted delivery; then source "$KIT/tests/deliver.sh"; fi
 
 echo
 if [ "$fail" = 0 ]; then echo "selftest passed"; else echo "selftest FAILED"; fi

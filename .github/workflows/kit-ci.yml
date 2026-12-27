@@ -24,10 +24,10 @@ jobs:
           actionlint -color "$RUNNER_TEMP/tpl/.github/workflows/routines.yml"
 
       - name: Lint shell scripts
-        run: shellcheck -x scripts/*.sh bootstrap/*.sh
+        run: shellcheck -x scripts/*.sh bootstrap/*.sh tests/*.sh tests/fake-github/gh
 
       - name: Policies match job permissions
         run: bash scripts/check-policies.sh
 
-      - name: Self-test prompts and tool lists
+      - name: Self-test prompts, tool lists and scripts (fake GitHub, no network)
         run: bash scripts/selftest.sh

@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# Fake GitHub command line for the self-test. Answers from $FAKE_GITHUB/state.json and applies
+# changes to it; each change is also a line in $FAKE_GITHUB/changes. tests/world.sh writes the state.
+# It knows only the calls below, in the shapes the real gh returns. Any other call, flag or field is
+# written to $FAKE_GITHUB/unexpected, which fails the test. Add a call here when the kit needs it.
+#   gh label list|create|edit
+#   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
+#   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments,
+#     issues/N/dependencies/blocked_by, pulls, pulls/N, commits/SHA/check-runs
+# shellcheck disable=SC2016  # $names in single quotes belong to jq
+set -euo pipefail
+: "${FAKE_GITHUB:?The fake gh was called outside a test world}"
+state="$FAKE_GITHUB/state.json"
+repo="${GITHUB_REPOSITORY:?}"
+
+call="gh"
+for word in "$@"; do call+=" $(printf '%q' "$word")"; done
+unexpected() {
+  printf '%s  (%s)\n' "$call" "$1" >> "$FAKE_GITHUB/unexpected"
+  echo "fake gh: unexpected GitHub call: $call ($1)" >&2
+  exit 97
+}
+# A call the real gh would also refuse.
+refuse() { echo "$1" >&2; exit 1; }
+
+# jq for Windows ends lines with CR LF.
+jq() { command jq "$@" | tr -d '\r'; }
+
+# parse "flags with a value" "flags without" ARGS: fills opt (repeated flags are joined by commas) and args.
+declare -A opt=()
+args=()
+parse() {
+  local valued=" $1 " plain=" $2 " flag value
+  shift 2
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --*)
+        flag="${1%%=*}"
+        if [[ "$plain" == *" $flag "* && "$1" == "$flag" ]]; then opt[$flag]=true; shift; continue; fi
+        [[ "$valued" == *" $flag "* ]] || unexpected "flag $flag is not known to the fake"
+        if [[ "$1" == *=* ]]; then value="${1#*=}"; shift
+        else [ $# -gt 1 ] || refuse "flag needs an argument: $flag"; value="$2"; shift 2; fi
+        if [ -n "${opt[$flag]+set}" ]; then opt[$flag]+=",$value"; else opt[$flag]="$value"; fi ;;
+      -*) unexpected "flag $1 is not known to the fake" ;;
+      *) args+=("$1"); shift ;;
+    esac
+  done
+}
+need() { local flag; for flag in "$@"; do [ -n "${opt[$flag]+set}" ] || unexpected "without $flag the real gh would prompt"; done; }
+one_number() { [[ "${#args[@]}" = 1 && "${args[0]}" =~ ^[0-9]+$ ]] || unexpected "expected one number"; }
+
+branches="$(git -C "${FAKE_GITHUB_REMOTE:?}" for-each-ref --format='%(refname:lstrip=2) %(objectname)' refs/heads |
+  jq -Rn '[inputs | split(" ") | {(.[0]): .[1]}] | add // {}')"
+
+# Shapes of the real answers. cli_*: `--json` fields; rest_*: REST objects.
+shapes='
+  def url($kind): "https://github.com/\($repo)/\($kind)/\(.number)";
+  def sha: .sha // $branches[.head] // ("0000000000000000000000000000000000000000\(.number)" | .[-40:]);
+  def cli_shared: {number, title, body, createdAt: .created_at, author: {login: .author}, labels: (.labels | map({name: .})),
+    comments: (.comments | map({author: {login: .author}, body, createdAt: .created_at}))};
+  def cli_issue: cli_shared + {state: (.state | ascii_upcase), url: url("issues")};
+  def cli_pr: cli_shared + {state: (if .merged_at then "MERGED" else .state | ascii_upcase end), url: url("pull"),
+    isDraft: .draft, headRefName: .head, baseRefName: .base, headRefOid: sha, mergedAt: .merged_at,
+    isCrossRepository: .fork, mergeable: (if .mergeable then "MERGEABLE" else "CONFLICTING" end)};
+  def rest_shared: {number, title, body, state, created_at, user: {login: .author}, labels: (.labels | map({name: .}))};
+  def rest_issue: rest_shared + {html_url: url("issues"), comments: (.comments | length)};
+  def rest_pr: rest_shared + {html_url: url("pull"), draft, merged_at, mergeable,
+    head: {ref: .head, sha: sha, repo: {full_name: (if .fork then "fork/project" else $repo end)}},
+    base: {ref: .base, repo: {full_name: $repo}}};
+  def rest_any: if has("head") then rest_pr | del(.head, .base) + {pull_request: {url: .html_url}} else rest_issue end;
+  def in_state($s): if $s == "all" then true elif $s == "merged" then .merged_at != null
+    elif $s == "closed" then .state == "closed" else .state == "open" end;
+  def newest_first: sort_by(-.number);
+'
+# query FILTER [jq options]: reads the state through the shapes above.
+query() { jq "${@:2}" --arg repo "$repo" --argjson branches "$branches" "$shapes $1" "$state"; }
+
+# print SHAPE: prints JSON from stdin the way gh does with --json (fields of SHAPE) and --jq.
+print() {
+  local json fields
+  json="$(cat)"
+  if [ -n "${opt[--json]+set}" ]; then
+    fields="$(query '{number: 0, head: "", state: "", labels: [], comments: []} | ($f | split(",")) - ('"$1"' | keys) | join(", ")' \
+      -r --arg f "${opt[--json]}")"
+    [ -z "$fields" ] || unexpected "field $fields is not known to the fake"
+    json="$(jq -n --arg f "${opt[--json]}" --argjson d "$json" '
+      ($f | split(",")) as $f | def pick: with_entries(select(.key | IN($f[])));
+      $d | if type == "array" then map(pick) else pick end')"
+  fi
+  if [ -n "${opt[--jq]+set}" ]; then
+    jq -rc "(${opt[--jq]}
+      ) | if . == null then \"\" else . end" <<<"$json"
+  else
+    jq -c . <<<"$json"
+  fi
+}
+
+# change NAME DETAILS FILTER: applies FILTER ($c is DETAILS) to the state and records the change.
+change() {
+  jq --argjson c "$2" "$3" "$state" > "$state.new"
+  mv "$state.new" "$state"
+  jq -nc --arg name "$1" --argjson c "$2" '{change: $name} + $c' >> "$FAKE_GITHUB/changes"
+}
+
+body() {
+  if [ -n "${opt[--body-file]+set}" ]; then
+    if [ "${opt[--body-file]}" = - ]; then cat; else cat -- "${opt[--body-file]}"; fi
+  elif [ -n "${opt[--body]+set}" ]; then printf '%s' "${opt[--body]}"
+  else unexpected "without --body or --body-file the real gh would prompt"; fi
+}
+labels_exist() {
+  local missing
+  missing="$(jq -r --arg l "$1" '($l | split(",")) - [.labels[].name] | join(", ")' "$state")"
+  [ -z "$missing" ] || refuse "could not add label: '$missing' not found"
+}
+label_exists() { jq -e --arg n "$1" 'any(.labels[]; (.name | ascii_downcase) == ($n | ascii_downcase))' "$state" > /dev/null; }
+next_number() { jq '[(.issues, .pull_requests)[].number] | max // 0 | . + 1' "$state"; }
+
+# Issues and pull requests share these. $1: issue or pr, $2: where the state keeps them.
+item_command() {
+  local kind="$1" list="$2" action="$3" path=issues found number text details
+  [ "$kind" = issue ] || path=pull
+  shift 3
+  case "$action" in
+    list)
+      if [ "$kind" = pr ]; then parse "--json --jq --state --label --limit --head --base" "" "$@"
+      else parse "--json --jq --state --label --limit" "" "$@"; fi
+      [ "${#args[@]}" = 0 ] || unexpected "arguments"
+      need --json
+      query ".$list | map(select(in_state(\$s) and (\$l - .labels == []) and (\$h == \"\" or .head == \$h)
+          and (\$b == \"\" or .base == \$b))) | newest_first | .[:\$n] | map(cli_$kind)" \
+        --arg s "${opt[--state]:-open}" --arg h "${opt[--head]:-}" --arg b "${opt[--base]:-}" \
+        --argjson n "${opt[--limit]:-30}" --argjson l "$(jq -nc --arg l "${opt[--label]:-}" '$l | split(",")')" | print "cli_$kind"
+      return ;;
+    create)
+      if [ "$kind" = pr ]; then parse "--base --head --title --body --body-file --label" "--draft" "$@"; need --base --head
+      else parse "--title --body --body-file --label" "" "$@"; fi
+      [ "${#args[@]}" = 0 ] || unexpected "arguments"
+      need --title
+      text="$(body)"
+      labels_exist "${opt[--label]:-}"
+      if [ "$kind" = pr ]; then
+        for found in "${opt[--base]}" "${opt[--head]}"; do
+          jq -en --arg b "$found" --argjson all "$branches" '$all | has($b)' > /dev/null || refuse "pull request create failed: no branch '$found' on the remote"
+        done
+        found="$(query '.pull_requests[] | select(.state == "open" and .head == $h and .base == $b) | .number' -r --arg h "${opt[--head]}" --arg b "${opt[--base]}")"
+        [ -z "$found" ] || refuse "a pull request for branch \"${opt[--head]}\" into branch \"${opt[--base]}\" already exists"
+      fi
+      number="$(next_number)"
+      details="$(jq -nc --argjson n "$number" --arg t "${opt[--title]}" --arg b "$text" --arg l "${opt[--label]:-}" \
+        '{number: $n, title: $t, body: $b, labels: ($l | split(","))}')"
+      if [ "$kind" = pr ]; then
+        details="$(jq -c --arg h "${opt[--head]}" --arg b "${opt[--base]}" --argjson d "${opt[--draft]:-false}" \
+          '. + {head: $h, base: $b, draft: $d}' <<<"$details")"
+        change "pr create" "$details" '.pull_requests += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
+          comments: [], fork: false, merged_at: null, mergeable: true, sha: null, checks: []} + $c]'
+      else
+        change "issue create" "$details" '.issues += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
+          comments: [], blocked_by: []} + $c]'
+      fi
+      echo "https://github.com/$repo/$path/$number"
+      return ;;
+    view) parse "--json --jq" "" "$@"; need --json ;;
+    edit) parse "--add-label --remove-label --title --body --body-file" "" "$@" ;;
+    comment) parse "--body --body-file" "" "$@" ;;
+    *) unexpected "not known to the fake" ;;
+  esac
+
+  one_number
+  number="${args[0]}"
+  found="$(query ".${list}[] | select(.number == \$n) | cli_$kind" -c --argjson n "$number")"
+  [ -n "$found" ] || refuse "GraphQL: Could not resolve to $kind number $number."
+  case "$action" in
+    view) print "cli_$kind" <<<"$found"; return ;;
+    edit)
+      labels_exist "${opt[--add-label]:-}"
+      details="$(jq -nc --argjson n "$number" --arg add "${opt[--add-label]:-}" --arg remove "${opt[--remove-label]:-}" \
+        '{number: $n, add_labels: ($add | split(",")), remove_labels: ($remove | split(","))}')"
+      if [ -n "${opt[--title]+set}" ]; then details="$(jq -c --arg t "${opt[--title]}" '. + {title: $t}' <<<"$details")"; fi
+      if [ -n "${opt[--body]+set}${opt[--body-file]+set}" ]; then
+        text="$(body)"
+        details="$(jq -c --arg b "$text" '. + {body: $b}' <<<"$details")"
+      fi
+      change "$kind edit" "$details" "(.${list}[] | select(.number == \$c.number)) |=
+        (. + (\$c | {title, body} | with_entries(select(.value != null)))
+         | .labels = (.labels - \$c.remove_labels + (\$c.add_labels - .labels)))" ;;
+    comment)
+      text="$(body)"
+      details="$(jq -nc --argjson n "$number" --arg b "$text" '{number: $n, body: $b}')"
+      change "$kind comment" "$details" "(.${list}[] | select(.number == \$c.number) | .comments) +=
+        [{author: \"github-actions[bot]\", body: \$c.body, created_at: (now | todate)}]" ;;
+  esac
+  echo "https://github.com/$repo/$path/$number"
+}
+
+label_command() {
+  local action="$1" details
+  shift
+  case "$action" in
+    list)
+      parse "--json --jq --limit" "" "$@"
+      [ "${#args[@]}" = 0 ] || unexpected "arguments"
+      need --json
+      query '.labels[:$n]' --argjson n "${opt[--limit]:-30}" | print "{name, color, description}" ;;
+    create)
+      parse "--color --description" "" "$@"
+      [ "${#args[@]}" = 1 ] || unexpected "expected one label"
+      if label_exists "${args[0]}"; then refuse "label with name \"${args[0]}\" already exists"; fi
+      details="$(jq -nc --arg n "${args[0]}" --arg c "${opt[--color]:-ededed}" --arg d "${opt[--description]:-}" '{name: $n, color: $c, description: $d}')"
+      change "label create" "$details" '.labels += [$c]' ;;
+    edit)
+      parse "--name --color --description" "" "$@"
+      [ "${#args[@]}" = 1 ] || unexpected "expected one label"
+      label_exists "${args[0]}" || refuse "HTTP 404: Not Found (label ${args[0]})"
+      details="$(jq -nc --arg l "${args[0]}" --arg n "${opt[--name]:-}" --arg c "${opt[--color]:-}" --arg d "${opt[--description]:-}" \
+        '{label: $l} + ({name: $n, color: $c, description: $d} | with_entries(select(.value != "")))')"
+      # Issues and pull requests keep a renamed label.
+      change "label edit" "$details" '
+        def same: ascii_downcase == ($c.label | ascii_downcase);
+        (.labels[] | select(.name | same)) += ($c | del(.label))
+        | if $c.name then (.issues, .pull_requests)[].labels |= map(if same then $c.name else . end) else . end' ;;
+    *) unexpected "not known to the fake" ;;
+  esac
+}
+
+api_command() {
+  local path params="" pair filter number per_page=30 state_param=open labels=""
+  parse "--jq" "--paginate" "$@"
+  [ "${#args[@]}" = 1 ] || unexpected "expected one path"
+  path="${args[0]#/}"
+  if [[ "$path" == *\?* ]]; then params="${path#*\?}"; path="${path%%\?*}"; fi
+  [[ "$path" == "repos/$repo/"* ]] || unexpected "only repos/$repo is known to the fake"
+  path="${path#"repos/$repo/"}"
+  IFS='&' read -ra pairs <<<"$params"
+  for pair in "${pairs[@]}"; do
+    case "$path:$pair" in
+      *:per_page=*) per_page="${pair#*=}" ;;
+      issues:state=* | pulls:state=*) state_param="${pair#*=}" ;;
+      issues:labels=*) labels="${pair#*=}" ;;
+      *) unexpected "parameter $pair is not known to the fake" ;;
+    esac
+  done
+  number="$(sed -nE 's#^(issues|pulls)/([0-9]+)(/.*)?$#\2#p' <<<"$path")"
+  local one='select(.number == $n)' page='.[:$per_page]'
+  if [ "${opt[--paginate]:-}" = true ]; then page=.; fi
+  case "$path" in
+    issues) filter=".issues + .pull_requests | map(select(in_state(\$s) and ((\$l | split(\",\")) - .labels == []))) | newest_first | $page | map(rest_any)" ;;
+    pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr)" ;;
+    "issues/$number") filter="(.issues + .pull_requests)[] | $one | rest_any" ;;
+    "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
+    "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}})" ;;
+    "issues/$number/dependencies/blocked_by")
+      filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue)" ;;
+    commits/*/check-runs)
+      filter="[.pull_requests[] | select(sha == \$sha) | .checks[]] | {total_count: length, check_runs: ($page | map(. + {html_url: \"https://github.com/\(\$repo)/runs/\(.name | @uri)\"}))}" ;;
+    *) unexpected "not known to the fake" ;;
+  esac
+  local answer sha="${path#commits/}"
+  answer="$(query "$filter" -c --argjson n "${number:-0}" --argjson per_page "$per_page" --arg s "$state_param" --arg l "$labels" --arg sha "${sha%/check-runs}")"
+  [ -n "$answer" ] || refuse "gh: Not Found (HTTP 404)"
+  print . <<<"$answer"
+}
+
+case "${1:-} ${2:-}" in
+  "label "?*) label_command "${@:2}" ;;
+  "issue "?*) item_command issue issues "${@:2}" ;;
+  "pr "?*) item_command pr pull_requests "${@:2}" ;;
+  "api "?*) api_command "${@:2}" ;;
+  *) unexpected "not known to the fake" ;;
+esac
