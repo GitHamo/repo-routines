@@ -58,6 +58,7 @@ the text that names the blocker, or the script makes the link again.
 | `{{labels.review_ok}}` | Diff is correct, safe, in scope and follows project rules | reviewer | reviewer, after new commits |
 | `{{labels.review_changes}}` | Changes requested in a review comment | reviewer | reviewer, after new commits |
 | `{{labels.ready_to_merge}}` | Finished: not a draft, no conflicts, CI green, tester and reviewer passed on the latest commit | a kit script; never a role | a kit script; never a role |
+| `{{labels.needs_decision}}` | A question waits for a human; a comment asks it. After three rejected rounds, or when the implementer gives up in a further round. A comment by the owner starts the count of rounds again | a kit script | a human |
 
 ## Human-only actions
 

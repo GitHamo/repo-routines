@@ -1,6 +1,8 @@
 # The routines, and the roles each one calls, in this order. scripts/start-run.sh reads it when a
 # run starts; scripts/check-policies.sh checks that run-role.yml calls the same roles in this order.
 #   takes: the item a run can be started for with a number: issue or pull-request
+#   rounds: how often a rejected pull request may go through the roles from the implementer on; the count
+#           belongs to the pull request, not to the run (scripts/next-step.sh)
 #   built: false = known, but this version of the kit cannot run it yet
 routines:
   audit-codebase:
@@ -12,10 +14,12 @@ routines:
     built: true
   resolve-issue:
     roles: [planner, implementer, tester, reviewer]
+    rounds: 3
     takes: issue
     built: true
   revise-pr:
     roles: [implementer, tester, reviewer]
+    rounds: 3
     takes: pull-request
     built: false
   vet-prs:

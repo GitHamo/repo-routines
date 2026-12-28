@@ -23,15 +23,28 @@ only there: commits on another branch are lost.
    (each if configured; browser tests use the built assets). Never
    skip, disable or weaken a test to get green. After 3 failed attempts to fix something, give the issue up.
 5. Commit "<short summary> (Fixes #N)". Commit each step that works on its own, because the session is
-   limited to 45 minutes: when it ends early, only what you committed is kept.
+   limited in time (see the top of this prompt): when it ends early, only what you committed is kept.
 6. Write the PR text to `.routines-out/pr.md`: the first line is the title, "{{pr_title_prefix}}: <issue title> (#N)",
    then a blank line, then the body: what changed, how it was tested, what you checked, and "Fixes #N",
    then marker and footer. Write this file only when the work is done and the tests pass.
 
+## Further rounds
+When the top of this prompt says that a pull request was rejected, you go on with that pull request. You are
+on its branch, which has the commits of earlier rounds. The steps above still count, with these differences:
+- The section "Findings" has what the tester and the reviewer wrote, and which CI checks failed. Fix every
+  finding that made them reject it, all in this session. Suggestions are optional. When a finding is wrong,
+  do not change code for it; say why in the message of a commit, or give up with a question when nothing else is left.
+- Read the comments on the pull request too (`gh pr view N --comments`): an answer or guidance by the owner
+  comes before what the tester and the reviewer want.
+- A failed CI check has no output here. Run the project's commands that match it to see the failure.
+- Only add commits. Never amend or rebase what is already there: the push would fail.
+- Do not write `.routines-out/pr.md`: the pull request keeps its text. Giving up asks the owner on the pull
+  request, and the commits of this session are thrown away.
+
 ## Giving up
 Write `.routines-out/give-up.md`: why this issue cannot be finished as one change, and one clear question
 for the owner, with a suggested split if it is too big. Then stop. A script posts that text on the
-issue, adds `{{labels.needs_decision}}` and releases the claim; your commits are then thrown away. Write it
+issue, adds `{{labels.needs_decision}}` there and releases the claim; your commits are then thrown away. Write it
 without marker and footer: the script adds them.
 
 ## Delivery

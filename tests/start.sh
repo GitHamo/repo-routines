@@ -5,7 +5,6 @@
 
 # start NAME [NUMBER]
 start() { : > "$world/out"; REQUESTED="$1" NUMBER="${2:-}" GITHUB_OUTPUT="$world/out" run_kit start-run.sh; }
-result() { sed -n "s/^$1=//p" "$world/out"; }
 starts() { [ "$status" = 0 ] && [ "$(result routine)" = "$1" ] && [ "$(result number)" = "${2:-}" ]; }
 ends_without_changes() { [ "$status" = 0 ] && [ -z "$(result routine)" ]; }
 stops() { [ "$status" != 0 ] && [ -z "$(result routine)" ] && grep -qF "::error::" <<<"$output" && grep -qF -- "$1" <<<"$output"; }

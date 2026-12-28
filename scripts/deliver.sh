@@ -8,10 +8,13 @@
 #     draft. Its text comes from .routines-out/pr.md; without that file the session ended early, and the
 #     text says so.
 #   - otherwise the claim is released.
+# With PR, a further round on that pull request: new commits are only pushed to its branch, giving up asks
+# on the pull request instead of the issue, and the claim stays, because there is a pull request.
 # Pushes only BRANCH, which must be under branch_prefix and not protected, and never forces. When it
 # fails before there is a pull request, the claim is released too.
-# Writes the step output pr: the number of the pull request, or empty.
-# Needs KIT, a checkout with credentials that can push, and a GH_TOKEN with issues: write. PR_TOKEN opens
+# Writes the step output pr: the number of the pull request to judge, or empty when nothing was pushed.
+# Needs KIT, a checkout with credentials that can push, and a GH_TOKEN with issues: write, and
+# pull-requests: write for a further round. PR_TOKEN opens
 # the pull request (default: GH_TOKEN). BRANCH may be empty when the session never started.
 set -euo pipefail
 : "${KIT:?KIT is required}" "${NUMBER:?NUMBER is required}"
@@ -29,10 +32,11 @@ bundle=".routines-out/work.bundle"
 pr_file=".routines-out/pr.md"
 give_up_file=".routines-out/give-up.md"
 
+given_pr="${PR:-}"
 pr=""
 finish() {
   local status=$?
-  if [ -z "$pr" ] && [ -n "$in_progress" ]; then
+  if [ -z "$pr" ] && [ -z "$given_pr" ] && [ -n "$in_progress" ]; then
     if gh issue edit "$NUMBER" --remove-label "$in_progress" > /dev/null; then echo "Released the claim on #$NUMBER"; else
       echo "::error::The claim on #$NUMBER could not be released: remove the label '$in_progress' yourself."
       status=1
@@ -44,21 +48,27 @@ finish() {
 trap finish EXIT
 
 if [ -e "$give_up_file" ]; then
-  updated="$(gh api "repos/$repo/issues/$NUMBER" --jq .updated_at)"
-  # The label first: when the comment then fails, the issue is still not picked again.
-  [ -z "$needs_decision" ] || gh issue edit "$NUMBER" --add-label "$needs_decision" > /dev/null
+  if [ -n "$given_pr" ]; then
+    kind=pr item="$given_pr"
+    revision="$(gh api "repos/$repo/pulls/$item" --jq '.head.sha[:12]')"
+  else
+    kind=issue item="$NUMBER"
+    revision="$(gh api "repos/$repo/issues/$item" --jq .updated_at)"
+  fi
+  # The label first: when the comment then fails, the item is still not picked again.
+  [ -z "$needs_decision" ] || gh "$kind" edit "$item" --add-label "$needs_decision" > /dev/null
   reason="$(cat "$give_up_file")"
   # Also in the log: when the comment fails, nothing asks the question again.
-  printf 'The implementer gave up #%s:\n%s\n' "$NUMBER" "$reason"
-  gh issue comment "$NUMBER" --body-file - > /dev/null <<EOF
-${reason:-The implementer gave this issue up without a reason. How should it continue?}
+  printf 'The implementer gave up #%s:\n%s\n' "$item" "$reason"
+  gh "$kind" comment "$item" --body-file - > /dev/null <<EOF
+${reason:-The implementer gave this up without a reason. How should it continue?}
 
-<!-- routine:implementer item:issue#$NUMBER rev:$updated -->
+<!-- routine:implementer item:$kind#$item rev:$revision -->
 
 ---
 _Automated by the $repo **implementer** routine_
 EOF
-  echo "::notice::The implementer gave up #$NUMBER. The reason is on the issue."
+  echo "::notice::The implementer gave up #$item. The reason is in a comment there."
   exit 0
 fi
 
@@ -78,6 +88,10 @@ git fetch --quiet "$bundle" "refs/heads/$branch"
 # No force: a rejected (non fast-forward) push fails the step.
 git push origin "FETCH_HEAD:refs/heads/$branch"
 echo "Pushed the session's commits to $branch"
+if [ -n "$given_pr" ]; then
+  pr="$given_pr"
+  exit 0
+fi
 
 if [ -s "$pr_file" ]; then
   title="$(head -n 1 "$pr_file" | sed -E 's/^#+ *//' | tr -d '\r')"

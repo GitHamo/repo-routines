@@ -42,6 +42,9 @@ line; otherwise the issue was only sorted.
 A marker of `sync-blocked` belongs to a kit script: it asked what blocks the issue, and does not
 ask again. The footer of that comment names the script instead of a role.
 
+A marker of `next-step` belongs to a kit script too: it counts one rejected round of a pull request, and
+its comment says why the round was rejected. The rounds are those markers since the owner's last comment.
+
 Every comment also ends with the visible footer:
 
 ```

@@ -32,6 +32,20 @@ print_report() {
   fi
 }
 
+# Time limits of a run, in minutes: without a time window, for a new round to start, and kept back
+# from every session and wait so that scripts can still deliver and decide.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+run_minutes=150 round_minutes=25 reserve_minutes=5
+
+# The time in seconds since 1970. ROUTINES_NOW fixes it for the self-test.
+now() { echo "${ROUTINES_NOW:-$(date +%s)}"; }
+
+# Whole minutes until DEADLINE (seconds since 1970), which start-run.sh set for the run. May be negative.
+minutes_left() {
+  [[ "${DEADLINE:-}" =~ ^[0-9]+$ ]] || { echo "::error::DEADLINE is required: when must this run end?" >&2; return 1; }
+  echo $(((DEADLINE - $(now)) / 60))
+}
+
 # Value of a dotted config path, or empty.
 config_get() {
   local key="$1" cfg
@@ -64,32 +78,37 @@ tester-prs tester
 reviewer-prs reviewer
 fixer implementer'
 
+# The line that marks work of role or script $1 on pull request $2 (contracts/markers.md), as a regular
+# expression to put between the quotes of a jq string. It captures the revision; earlier role names count.
+marker_line() {
+  local names="$1" old new
+  while read -r old new; do
+    if [ "$new" = "$1" ]; then names+="|$old"; fi
+  done <<<"$renamed_roles"
+  printf '%s' '^\\s*<!-- *routine:(?:'"$names"') +item:pr#'"$2"' +rev:([0-9a-f]{12,40}) *-->\\s*$'
+}
+
 # Did role $1 judge commit $3 of pull request $2 last? Prints true or false, from the newest marker in
 # its comments and reviews (contracts/markers.md): the verdict labels say what that judgement was.
 # Anyone can write a marker, so only those written with the job's own token count. Needs gh.
 judged_last() {
-  local role="$1" pr="$2" sha="$3" repo names old new filter comments reviews revision
+  local role="$1" pr="$2" sha="$3" repo filter comments reviews revision
   repo="$(config_get repo)"
-  names="$role"
-  while read -r old new; do
-    if [ "$new" = "$role" ]; then names+="|$old"; fi
-  done <<<"$renamed_roles"
   # One line per marker: when it was written, and its revision.
   # shellcheck disable=SC2016  # $at belongs to jq
   filter='.[] | select(.user.login == "github-actions[bot]") | (.submitted_at // .created_at) as $at
     | (.body // "") | split("\n")[]
-    | scan("^\\s*<!-- *routine:(?:'"$names"') +item:pr#'"$pr"' +rev:([0-9a-f]{12,40}) *-->\\s*$") | "\($at) \(.[0])"'
+    | scan("'"$(marker_line "$role" "$pr")"'") | "\($at) \(.[0])"'
   comments="$(gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" --jq "$filter")" || return 1
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews?per_page=100" --jq "$filter")" || return 1
   revision="$(printf '%s\n' "$comments" "$reviews" | LC_ALL=C sort | tail -n 1 | cut -d ' ' -f 2)"
   if [ -n "$revision" ] && [[ "$sha" == "$revision"* ]]; then echo true; else echo false; fi
 }
 
-# Prints why CI of commit $2 in repository $1 is not green: "CI did not succeed: NAME", or "CI has not
-# finished: NAME" when nothing failed yet. Prints nothing when it is green or there is no CI. Each call
-# says itself that a failure must not pass as "nothing wrong", also where `set -e` does not apply. Needs gh.
-ci_problem() {
-  local repo="$1" sha="$2" runs suites statuses all line
+# Prints every check of commit $2 in repository $1 as "STATE NAME"; STATE is running, green or failed. Each
+# call says itself that a failure must not pass as "nothing wrong", also where `set -e` does not apply. Needs gh.
+ci_states() {
+  local repo="$1" sha="$2" runs suites statuses
   # jq: the state of a check run or suite
   local state='(if .status != "completed" then "running"
     elif .conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped" then "green" else "failed" end)'
@@ -100,9 +119,27 @@ ci_problem() {
     --jq ".check_suites[] | select(.app.slug == \"github-actions\") | $state + \" workflow\"")" || return 1
   statuses="$(gh api --paginate "repos/$repo/commits/$sha/status?per_page=100" \
     --jq '.statuses[] | (if .state == "success" then "green" elif .state == "pending" then "running" else "failed" end) + " " + .context')" || return 1
-  all="$runs"$'\n'"$suites"$'\n'"$statuses"
+  printf '%s\n' "$runs" "$suites" "$statuses" | sed '/^$/d'
+}
+
+# Prints why CI of commit $2 in repository $1 is not green: "CI did not succeed: NAME", or "CI has not
+# finished: NAME" when nothing failed yet. Prints nothing when it is green or there is no CI. Needs gh.
+ci_problem() {
+  local all line
+  all="$(ci_states "$1" "$2")" || return 1
   if line="$(grep -m 1 "^failed " <<<"$all")"; then echo "CI did not succeed: ${line#* }"
   elif line="$(grep -m 1 "^running " <<<"$all")"; then echo "CI has not finished: ${line#* }"; fi
+}
+
+# Prints the names of the checks that failed on commit $2 of repository $1, sorted. Unlike ci_problem it
+# leaves out what was cancelled or could not start: that says nothing about the code. Needs gh.
+ci_failures() {
+  local repo="$1" sha="$2" runs statuses
+  runs="$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" \
+    --jq '.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name')" || return 1
+  statuses="$(gh api --paginate "repos/$repo/commits/$sha/status?per_page=100" \
+    --jq '.statuses[] | select(.state == "failure") | .context')" || return 1
+  printf '%s\n' "$runs" "$statuses" | sed '/^$/d' | LC_ALL=C sort -u
 }
 
 # Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.

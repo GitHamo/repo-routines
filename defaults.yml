@@ -54,6 +54,13 @@ limits:                       # a project may lower these; roles never exceed po
   triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
   stale_branch_days: 14
 
+# When this project's scheduled runs happen. A run that starts inside the window ends by its end, also
+# after a late start. Any other run may take 150 minutes. Both times "" = no window.
+time_window:
+  start: ""                   # e.g. "01:00"
+  end: ""                     # e.g. "05:00"; may be after midnight
+  timezone: UTC               # e.g. Europe/Berlin
+
 # The routines this project uses. Starting any other one ends without changes.
 routines_enabled: [audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs, prune-branches]
 

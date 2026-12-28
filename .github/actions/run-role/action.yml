@@ -9,6 +9,14 @@ inputs:
     description: Issue or pull request the session is for (digits only); empty = the role picks its own work
     required: false
     default: ""
+  pull_request:
+    description: For a further round of the implementer, the rejected pull request (digits only)
+    required: false
+    default: ""
+  minutes:
+    description: How long the session may take; the caller also stops it then. Only told to Claude
+    required: false
+    default: ""
   claude_code_oauth_token:
     description: >-
       Subscription token from `claude setup-token`. Leave empty on a self-hosted runner where
@@ -98,6 +106,15 @@ runs:
         PRIVATE_PACKAGES_TOKEN: ${{ inputs.private_packages_token }}
       run: bash "$KIT/scripts/install-project.sh"
 
+    - name: Collect the findings on the pull request
+      if: inputs.pull_request != ''
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        NUMBER: ${{ inputs.pull_request }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+      run: bash "$KIT/scripts/findings.sh" > "$RUNNER_TEMP/routine-findings.md"
+
     - name: Build prompt and tool list
       id: build
       shell: bash
@@ -106,8 +123,11 @@ runs:
         ROLE: ${{ inputs.role }}
         NUMBER: ${{ inputs.number }}
         PULL_REQUESTS: ${{ steps.prs.outputs.prs }}
+        PULL_REQUEST: ${{ inputs.pull_request }}
+        MINUTES: ${{ inputs.minutes }}
       run: |
         prompt_file="$RUNNER_TEMP/routine-prompt.md"
+        export FINDINGS_FILE="$RUNNER_TEMP/routine-findings.md"
         bash "$KIT/scripts/build-prompt.sh" > "$prompt_file"
         args="$(ARGS_FILE="$RUNNER_TEMP/routine-args" bash "$KIT/scripts/build-args.sh")"
         delim="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"

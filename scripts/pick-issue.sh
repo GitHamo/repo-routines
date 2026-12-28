@@ -2,9 +2,10 @@
 # Picks the issue a run works on, always in the same order (scripts/rank-issues.jq), and reports the
 # pick and why other ready issues were left out. With NUMBER, the issue the owner gave: only that one,
 # at any size, or none when it cannot be worked on now.
+# Picks nothing when the run has too little time left for a round (round_minutes in scripts/lib.sh).
 # Writes the step output issue; empty = nothing to work on, which is no failure. Changes nothing.
 # Fails when GitHub does not answer: a wrong pick is worse than none.
-# Needs KIT and a GH_TOKEN with issues: read and pull-requests: read.
+# Needs KIT, DEADLINE and a GH_TOKEN with issues: read and pull-requests: read.
 set -euo pipefail
 : "${KIT:?KIT is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -13,6 +14,14 @@ source "$KIT/scripts/lib.sh"
 number="${NUMBER:-}"
 repo="$(config_get repo)"
 export GH_REPO="$repo"
+
+left="$(minutes_left)"
+if [ "$left" -lt "$round_minutes" ]; then
+  echo "::notice::No issue is taken: this run has $left minutes left, and a round needs $round_minutes."
+  out issue ""
+  exit 0
+fi
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

@@ -4,7 +4,10 @@
 #
 #   new_world ROLE          fresh project, remote and empty GitHub, configured as the workflow does
 #   given_github <<YAML     describe labels, issues and pull requests (see below)
-#   run_kit SCRIPT ARGS     run a kit script in the project; sets $output and $status
+#   run_kit SCRIPT ARGS     run a kit script in the project; sets $output and $status. The clock stands
+#                           still at $clock, and the run may take 150 minutes, unless a test sets
+#                           ROUTINES_NOW or DEADLINE
+#   result NAME             a step output, when the test ran the script with GITHUB_OUTPUT="$world/out"
 #   github_changes          every change made on GitHub so far, one JSON object per line
 #   pushed_branches         what changed on the remote since `remember_remote`
 #
@@ -18,7 +21,9 @@
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }],
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
-#         statuses: [{ context: ci, state: pending }], closes: [5], reviews: [{ author: ann, body: Hi }] }
+#         statuses: [{ context: ci, state: pending }], closes: [5], reviews: [{ author: ann, body: Hi }],
+#         review_comments: [{ author: ann, body: On this line }] }
+# reviews and review_comments take an association too; it is OWNER for the author `owner`, else NONE.
 # closes: issues linked to it on GitHub; the text of a pull request makes no link here.
 # A pull request's sha is the tip of its head branch on the remote unless it is given. Its checks,
 # suites and statuses belong to the commit that is the sha now: push first, then describe. Later commits have none.
@@ -36,6 +41,7 @@ jq() { command jq "$@" | tr -d '\r'; }
 
 person() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="$1@example.com" GIT_COMMITTER_NAME="$1" GIT_COMMITTER_EMAIL="$1@example.com" "${@:2}"; }
 
+clock=1782900000   # 2026-07-01 10:00:00 UTC
 world="" remote="" project=""
 new_world() {
   world="$(mktemp -d "$work/world.XXXXXX")"
@@ -78,14 +84,16 @@ given_github() {
     | { labels: (.labels // []),
         issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues"]) | { blocked_by: [], sub_issues: [] } + item)),
         pull_requests: (.pull_requests // [] | map(
-          known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews", "closes"])
+          known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews", "review_comments", "closes"])
           | if .head and .base then . else error("given_github: a pull request needs head and base") end
-          | { draft: false, fork: false, merged_at: null, mergeable: true, sha: null, checks: [], suites: [], statuses: [], reviews: [] } + item
+          | { draft: false, fork: false, merged_at: null, mergeable: true, sha: null, checks: [], suites: [], statuses: [], reviews: [], review_comments: [] } + item
           | def result: { status: "completed" } + . | { conclusion: (if .status == "completed" then "success" else null end) } + .;
             .checks |= map(known("check"; ["name", "status", "conclusion"]) | result)
           | .suites |= map(known("suite"; ["app", "status", "conclusion"]) | result)
           | .statuses |= map(known("status"; ["context", "state"]))
-          | .reviews |= map(known("review"; ["author", "body", "submitted_at"]) | { author: "owner", body: "", submitted_at: stamp(.number // 0) } + .))) }
+          | def by: { association: (if .author == "owner" then "OWNER" else "NONE" end) } + .;
+            .reviews |= map(known("review"; ["author", "body", "submitted_at", "association"]) | { author: "owner", body: "", submitted_at: stamp(0) } + . | by)
+          | .review_comments |= map(known("review comment"; ["author", "body", "created_at", "association"]) | { author: "owner", body: "", created_at: stamp(0) } + . | by))) }
     | .labels = (.labels + [(.issues, .pull_requests)[].labels[]] | unique | map({ name: ., color: "ededed", description: "" }))
     | ($refs | split("\n") | map(split(" ") | {(.[0]): .[1]}) | add) as $tips
     | def of_commit($list): [.pull_requests[] | (.sha // $tips[.head]) as $sha | .number as $n | .[$list][]
@@ -103,7 +111,8 @@ run_kit() {
   output="$(
     cd "$project" || exit 1
     while IFS= read -r line; do export "${line?}"; done < "$world/env"
-    export RUNNER_TEMP="$world/tmp" GH_TOKEN=fake
+    export RUNNER_TEMP="$world/tmp" GH_TOKEN=fake ROUTINES_NOW="${ROUTINES_NOW-$clock}"
+    export DEADLINE="${DEADLINE-$((ROUTINES_NOW + 150 * 60))}"
     bash "$KIT/scripts/$1" "${@:2}" 2>&1
   )" || status=$?
   # Also catches a call whose failure the script swallowed.
@@ -113,6 +122,8 @@ run_kit() {
     fail=1
   fi
 }
+
+result() { sed -n "s/^$1=//p" "$world/out"; }
 
 github_changes() { cat "$FAKE_GITHUB/changes"; }
 

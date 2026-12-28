@@ -41,7 +41,14 @@ or `.routines/overrides/`.
   rank of the best issue behind it, and a shortlisted issue always lifts its blockers. Issues that block each other in a circle are reported. Used by
   `resolve-issue`.
 - `resolve-issue` takes one issue through planner, implementer, tester and reviewer in one run, waits for CI and
-  sets `ready-to-merge` when the pull request is finished. For now it has one round.
+  sets `ready-to-merge` when the pull request is finished.
+- A rejected pull request goes back to the implementer with all findings, for up to three rounds. Failing CI
+  counts as a rejection, unless the same check also fails on the base branch. The count belongs to the pull
+  request and is kept in comments of a script; a comment by the owner starts it again. After the third rejection
+  the pull request stays open with `needs-decision`.
+- New setting `time_window` (`start`, `end`, `timezone`): a run that starts inside it ends by its end. Any
+  other run may take 150 minutes. A round starts only with 25 minutes left, and no session gets more time
+  than the run has left. A self-hosted machine needs time zone data for a `timezone` other than UTC.
 - The implementer gets its issue from a script, which also claims it and makes the branch. It no longer picks,
   sets labels or works on open pull requests. Delivery also pushes the commits of a session that ended early,
   and always releases the claim when there is no pull request.

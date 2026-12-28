@@ -57,18 +57,36 @@ their blockers are closed count for that. A ready issue on the shortlist always 
 when it is size L or waits for you. The report names the pick and why other ready issues were left out. An issue
 you give skips the order and the size limit, but not the other conditions.
 
-`resolve-issue` takes one issue to a pull request, for now in one round:
+`resolve-issue` takes one issue to a finished pull request, in up to three rounds:
 
 1. The planner sizes ready issues and names blockers; scripts link those and pick the issue.
 2. A script claims the issue (`in-progress`) and makes a new branch from the base branch. The implementer
    works there test-first and only commits.
 3. `scripts/deliver.sh` pushes the commits and opens one pull request, never a draft, also when the session
-   failed or ran out of time (45 minutes). When the issue is too big or needs an answer, nothing is pushed: the
+   failed or ran out of time (45 minutes, or what the run has left). When the issue is too big or needs an answer, nothing is pushed: the
    issue gets the reason and `needs-decision`. Without a pull request the claim is always released.
 4. The tester and the reviewer both judge the pull request, each in a fresh session, also when the
    first one rejects it.
-5. The run waits up to 30 minutes for CI, then `scripts/ready-to-merge.sh` decides. A rejected pull request stays
-   open with the findings and without `ready-to-merge`.
+5. The run waits up to 30 minutes for CI, then `scripts/next-step.sh` decides. When the tester or the reviewer
+   rejected the pull request, or CI failed because of the change, the implementer gets all findings and goes on
+   with the same pull request (steps 2 to 5 again, without a new claim). A check that also fails on the base branch,
+   was cancelled or could not start does not count against the change.
+6. `scripts/ready-to-merge.sh` sets the label when the pull request is finished. The remaining rounds are then skipped.
+
+Each rejected round leaves a short comment on the pull request, which also counts it, so the count survives
+across runs. After three the pull request stays open with `needs-decision`. A comment by you (the owner of the
+repository, or a member of the organization that owns it) starts the count again.
+
+A run may take 150 minutes. With a `time_window` in `.routines/config.yml`, a run that starts inside the window
+ends by its end instead, also after a late start:
+
+```yaml
+time_window: { start: "01:00", end: "05:00", timezone: Europe/Berlin }
+```
+
+A round starts only with at least 25 minutes left, also when its job had to wait for the machine. No session gets more time than the run has left; the last 5
+minutes are kept for the scripts that push commits and decide. What the implementer committed is pushed also
+when time runs out.
 
 Delivery and the wait always run on `ubuntu-latest`, also in a project with its own machine: nothing a session
 left behind can then reach the token that pushes, and CI may need that machine meanwhile. In a private repository
@@ -126,7 +144,7 @@ self-hosted runner where `claude` is signed in), and optionally
 1. agent-host starts the project's `routines.yml` at a slot time, passing the routine in the input `role`.
 2. It calls `run-role.yml@<version>`. Its first job, `start-run.sh`, refuses an unknown or unbuilt routine and
    ends the run when the project has not enabled it. Then only that routine's sessions run, each as its own
-   job of at most 55 minutes with its role's GitHub permissions.
+   job of at most 55 minutes with its role's GitHub permissions, and never longer than the run has left.
 3. Each job checks out the project, then this kit at the same version into `.routines-kit/`
    (excluded from git, so it can never be committed).
 4. `read-config.sh` merges `defaults.yml` with the project's config and stops if it uses old names.
@@ -159,6 +177,7 @@ engine. A runner that accepts these jobs must provide:
   with whichever PHP is selected.
 - **`use-node <version>`** on `PATH`: selects or checks the Node major version the same way.
 - **`git`, `gh`, `jq` and `yq` (mikefarah v4)**, which the engine scripts and roles use.
+- **Time zone data** (the package `tzdata`), when a project sets a `time_window` with a time zone other than UTC.
 - **Private repositories only.** On a public repo, anyone who can open a pull request could run
   code on the runner.
 - **Optionally, a signed-in `claude` command.** If the project sets no `CLAUDE_CODE_OAUTH_TOKEN`

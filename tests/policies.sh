@@ -27,6 +27,12 @@ fresh_kit
 change "$workflow" 'del(.jobs.triager.timeout-minutes)'
 check "a session without a limit" 'complains "triager: must be limited to 55 minutes"'
 fresh_kit
+change "$workflow" '.jobs.triager.steps[-1].timeout-minutes = 55'
+check "a session that may take longer than the run has left" 'complains "triager: must not get more time"'
+fresh_kit
+change "$workflow" 'del(.jobs.triager.steps[] | select(.id == "time") | .env.DEADLINE)'
+check "also when it does not know when the run ends" 'complains "triager: must not get more time"'
+fresh_kit
 change "$workflow" '.jobs.triager.steps += [.jobs.auditor.steps[-1]]'
 check "two sessions in one job" 'complains "triager: runs 2 sessions"'
 fresh_kit
@@ -58,3 +64,9 @@ check "another order" 'complains "vet-prs: calls tester reviewer, agreed is revi
 fresh_kit
 change "$workflow" '.jobs.reviewer.needs = "start"'
 check "a session that does not wait for the one before it" 'complains "reviewer: must need tester"'
+fresh_kit
+change contracts/routines.yml '.routines.resolve-issue.rounds = 4'
+check "fewer rounds than agreed" 'complains "resolve-issue: calls"'
+fresh_kit
+change "$workflow" '.jobs.implementer-2.needs -= ["reviewer"]'
+check "a round that does not wait for the one before it" 'complains "implementer-2: must need reviewer"'

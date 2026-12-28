@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Decides what a run does, before any session starts. Takes the name the run was started with
 # (REQUESTED: a routine, a v3 role name, or labels) and optionally a NUMBER of an issue or pull request.
-# Writes the step outputs routine and number. An empty routine means: end successfully, do nothing.
+# Writes the step outputs routine and number, and deadline: when the run must end, in seconds since
+# 1970. An empty routine means: end successfully, do nothing.
 # Fails when the name is unknown, the routine is not built yet, or the number or config is wrong.
 set -euo pipefail
 : "${KIT:?KIT is required}"
@@ -57,6 +58,41 @@ if [ "$routine" != labels ]; then
   [ "$(field built)" = true ] || stop "The routine '$routine' is not built yet in this version of the kit."
 fi
 
+# When the run must end: at the end of the project's time window when it starts inside that window, and
+# after run_minutes otherwise.
+started="$(now)"
+deadline=$((started + run_minutes * 60))
+opens="$(config_get time_window.start)"
+closes="$(config_get time_window.end)"
+zone="$(config_get time_window.timezone)"
+# Seconds in "HH:MM" or "HH:MM:SS".
+seconds() { local h m s; IFS=: read -r h m s <<<"$1"; echo $((10#$h * 3600 + 10#$m * 60 + 10#${s:-0})); }
+# The time and the offset from UTC in the project's time zone at moment $1, both in seconds.
+local_time() {
+  local text sign
+  text="$(AT="$1" ZONE="$zone" yq -n 'env(AT) | from_unix | tz(strenv(ZONE)) | format_datetime("15:04:05 -07:00")' | tr -d '\r')" || return 1
+  sign="${text:9:1}"
+  echo "$(seconds "${text:0:8}") ${sign/+/}$(seconds "${text:10}")"
+}
+if [ -n "$opens$closes" ]; then
+  for value in "$opens" "$closes"; do
+    [[ "$value" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || stop "time_window in $project needs start and end as \"HH:MM\", from 00:00 to 23:59. Found: '$value'"
+  done
+  [ "$opens" != "$closes" ] || stop "time_window in $project starts and ends at the same time"
+  local_start="$(local_time "$started")" || stop "time_window.timezone '$zone' is not known on this machine. Use a name such as Europe/Berlin; the machine needs time zone data (tzdata)."
+  # Both count from the start of the window, also over midnight.
+  since_open=$(((${local_start% *} - $(seconds "$opens") + 86400) % 86400))
+  length=$((($(seconds "$closes") - $(seconds "$opens") + 86400) % 86400))
+  if [ "$since_open" -lt "$length" ]; then
+    deadline=$((started + length - since_open))
+    # Summer time may start or end inside the window.
+    local_end="$(local_time "$deadline")"
+    deadline=$((deadline + ${local_start#* } - ${local_end#* }))
+  fi
+fi
+
 out routine "$routine"
 out number "$number"
+out deadline "$deadline"
+echo "This run may take $(((deadline - started) / 60)) minutes"
 echo "Starting $routine${number:+ for #$number}"
