@@ -38,7 +38,7 @@ or `.routines/overrides/`.
   a heading) into a link, sets and removes the label, and asks one question about an issue with the label
   but without a known blocker. The planner no longer touches the label.
 - A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
-  rank of the best issue behind it. Issues that block each other in a circle are reported. Used by
+  rank of the best issue behind it, and a shortlisted issue always lifts its blockers. Issues that block each other in a circle are reported. Used by
   `resolve-issue` once that is built.
 - The planner sizes only ready issues without a size, and keeps the sizes you set. It still looks for blockers
   of the others.

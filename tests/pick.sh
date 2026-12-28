@@ -52,6 +52,23 @@ picks "but not of an issue that waits for more than a blocker" 5 '
   - { number: 3, labels: [ready-for-agent, "size:S", needs-decision], blocked_by: [2] }
   - { number: 4, labels: ["size:S", shortlist], blocked_by: [2] }
   - { number: 5, labels: [ready-for-agent, "size:S"] }'
+picks "a shortlisted issue lifts its blocker, also when it cannot be picked itself" 2 '
+  - { number: 2, labels: [ready-for-agent, "size:M"] }
+  - { number: 3, blocked_by: [2] }
+  - { number: 4, labels: [ready-for-agent, "size:L", needs-decision, shortlist], blocked_by: [3] }
+  - { number: 5, labels: [ready-for-agent, "size:S", "type:bug"] }'
+check "and the report says so" 'says "Picked #2: size M, 2 issues wait behind it, on the shortlist through #4."'
+picks "it lifts only that far: size still decides on the shortlist" 5 '
+  - { number: 2, labels: [ready-for-agent, "size:M"] }
+  - { number: 4, labels: [ready-for-agent, "size:S", ready-for-human, shortlist], blocked_by: [2] }
+  - { number: 5, labels: [ready-for-agent, "size:S", shortlist] }'
+picks "a shortlisted duplicate, wontfix or issue in a circle lifts nothing" 5 '
+  - { number: 2, labels: [ready-for-agent, "size:M"] }
+  - { number: 3, labels: [ready-for-agent, "size:S", duplicate, shortlist], blocked_by: [2] }
+  - { number: 4, labels: [ready-for-agent, "size:S", wontfix, shortlist], blocked_by: [2] }
+  - { number: 5, labels: [ready-for-agent, "size:S"] }
+  - { number: 6, labels: [ready-for-agent, "size:S", shortlist], blocked_by: [2, 7] }
+  - { number: 7, blocked_by: [6] }'
 
 echo "== pick: who is left out"
 others() { given_github <<'YAML'

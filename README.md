@@ -53,7 +53,8 @@ without any known blocker gets `needs-decision` and one question.
 (an open blocker, pull request or sub-issue, a question for you, human work, a planning map). The order is always
 the same: shortlist, size, bug, number of issues waiting behind it, age. A blocker takes the rank of the best
 issue that waits behind it. Only issues that could be picked themselves once
-their blockers are closed count for that. The report names the pick and why other ready issues were left out. An issue
+their blockers are closed count for that. A ready issue on the shortlist always puts its blockers on it too, even
+when it is size L or waits for you. The report names the pick and why other ready issues were left out. An issue
 you give skips the order and the size limit, but not the other conditions. `resolve-issue` will use it.
 
 ## Roles

@@ -24,7 +24,8 @@ no open blocker, open pull request, open sub-issues, `{{labels.planning_map}}`, 
 `{{labels.ready_for_human}}`, `{{labels.in_progress}}`, `{{labels.duplicate}}` or `{{labels.wontfix}}`. Order:
 `{{labels.shortlist}}`, size, bug, number of issues waiting behind it, age. A blocker ranks as the best
 issue waiting behind it. Only issues that could be picked themselves once
-their blockers are closed count for that.
+their blockers are closed count for that. A ready issue with `{{labels.shortlist}}` always lifts its blockers to
+the shortlist, unless it is a duplicate, will not be done or is part of a circle.
 
 GitHub's blocking links decide what is blocked. A role that finds a blocker comments "Blocked by #N" with
 the reason; a kit script turns that into a link and sets `{{labels.blocked}}`. It does the same for a

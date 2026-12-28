@@ -13,6 +13,9 @@
 #
 # Order: shortlist, size, bug, number of issues waiting behind at any depth, age. The first three make
 # the rank. A blocker takes the best rank of the issues waiting behind it that only wait for a blocker.
+# The shortlist is the owner's explicit word, so it goes further: a ready issue on it puts its blockers
+# there too, also when it cannot be picked itself (size L, a question, human work). A duplicate, wontfix
+# or an issue in a circle lifts nothing.
 
 . as $in
 | [.issues[] | {key: (.id | tostring), value: .number}] | from_entries as $number_of
@@ -44,7 +47,7 @@
        blocked_reasons: (if $circle then ["these issues block each other in a circle: \($circle | list)"]
          elif $blockers != [] then ["blocked by \($blockers | map(if $number_of[.id | tostring] then "#\($number_of[.id | tostring])" else .url end) | join(", "))"]
          else [] end),
-       in_circle: ($circle != null),
+       in_circle: ($circle != null), dropped: (labelled("duplicate") or labelled("wontfix")),
        other_reasons: [
          (if labelled("ready") then empty else "not ready" end),
          (if labelled("needs_decision") then "a question waits for the owner" else empty end),
@@ -63,12 +66,16 @@
 | map(select($given == "" or (.number | tostring) == $given)) as $asked
 | {candidates: [$asked[] | select(.blocked_reasons == [] and .other_reasons == [])
       | .number as $n
-      | ([$behind[$n | tostring][] | $issue[tostring] | select(.other_reasons == [] and (.in_circle | not))] | min_by([.rank, .number])) as $best
-      | if $best and $best.rank < .rank then . + {rank: $best.rank, ranks_as: $best.number} else . end]
+      | [$behind[$n | tostring][] | $issue[tostring] | select(.in_circle | not)] as $waiting
+      | ($waiting | map(select(.other_reasons == [])) | min_by([.rank, .number])) as $best
+      | ($waiting | map(select(.shortlisted and .ready and (.dropped | not)).number) | min) as $shortlisted
+      | if $best and $best.rank < .rank then . + {rank: $best.rank, ranks_as: $best.number} else . end
+      | if $shortlisted and .rank[0] == 1 then .rank[0] = 0 | .shortlisted_through = $shortlisted else . end]
     | sort_by([.rank, -.waiting, .created_at, .number])
     | map({number, why: ([(if .shortlisted then "shortlist" else empty end), (if .size then "size \(.size)" else "no size" end),
           (if .bug then "bug" else empty end), (.waiting | plural("issue waits behind it"; "issues wait behind it")),
-          (if .ranks_as then "ranks as #\(.ranks_as)" else empty end)] | join(", "))}),
+          (if .ranks_as then "ranks as #\(.ranks_as)" else empty end),
+          (if .shortlisted_through then "on the shortlist through #\(.shortlisted_through)" else empty end)] | join(", "))}),
    left_out: [$asked[] | select((.ready or $given != "") and (.blocked_reasons + .other_reasons) != []) | {number, reasons: (.blocked_reasons + .other_reasons)}] | sort_by(.number),
    not_ready: ($all | map(select(.ready | not)) | length),
    $circles}
