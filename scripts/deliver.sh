@@ -12,6 +12,8 @@
 # on the pull request instead of the issue, and the claim stays, because there is a pull request.
 # Pushes only BRANCH, which must be under branch_prefix and not protected, and never forces. When it
 # fails before there is a pull request, the claim is released too.
+# A claim released without a pull request counts as a crash (scripts/release-crashed.sh), unless the
+# implementer gave up, or MINUTES is 0: there was no time to start the session.
 # Writes the step output pr: the number of the pull request to judge, or empty when nothing was pushed.
 # Needs KIT, a checkout with credentials that can push, and a GH_TOKEN with issues: write, and
 # pull-requests: write for a further round. PR_TOKEN opens
@@ -34,11 +36,20 @@ give_up_file=".routines-out/give-up.md"
 
 given_pr="${PR:-}"
 pr=""
+crashed=true
+if [ "${MINUTES:-}" = 0 ]; then crashed=false; fi
+release() {
+  if [ "$crashed" = true ]; then
+    bash "$KIT/scripts/release-crashed.sh"
+  else
+    gh issue edit "$NUMBER" --remove-label "$in_progress" > /dev/null && echo "Released the claim on #$NUMBER"
+  fi
+}
 finish() {
   local status=$?
   if [ -z "$pr" ] && [ -z "$given_pr" ] && [ -n "$in_progress" ]; then
-    if gh issue edit "$NUMBER" --remove-label "$in_progress" > /dev/null; then echo "Released the claim on #$NUMBER"; else
-      echo "::error::The claim on #$NUMBER could not be released: remove the label '$in_progress' yourself."
+    if ! release; then
+      echo "::error::The claim on #$NUMBER could not be released. The next run of resolve-issue tries again."
       status=1
     fi
   fi
@@ -48,6 +59,7 @@ finish() {
 trap finish EXIT
 
 if [ -e "$give_up_file" ]; then
+  crashed=false
   if [ -n "$given_pr" ]; then
     kind=pr item="$given_pr"
     revision="$(gh api "repos/$repo/pulls/$item" --jq '.head.sha[:12]')"

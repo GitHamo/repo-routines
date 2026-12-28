@@ -5,7 +5,7 @@
 # written to $FAKE_GITHUB/unexpected, which fails the test. Add a call here when the kit needs it.
 #   gh label list|create|edit
 #   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
-#   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments,
+#   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments, issues/N/events (labels only),
 #     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews, pulls/N/comments,
 #     issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 #   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
@@ -192,6 +192,7 @@ item_command() {
       fi
       change "$kind edit" "$details" "(.${list}[] | select(.number == \$c.number)) |=
         (. + (\$c | {title, body} | with_entries(select(.value != null)))
+         | .events += [\$c.add_labels[] | {label: ., author: \"github-actions[bot]\", created_at: (now | todate)}]
          | .labels = (.labels - \$c.remove_labels + (\$c.add_labels - .labels)))" ;;
     comment)
       text="$(body)"
@@ -279,6 +280,7 @@ api_command() {
     "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}, author_association: .association})" ;;
     "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, submitted_at, user: {login: .author}, author_association: .association})" ;;
     "pulls/$number/comments") filter=".pull_requests[] | $one | .review_comments // [] | $page | map({body, created_at, user: {login: .author}, author_association: .association})" ;;
+    "issues/$number/events") filter="(.issues + .pull_requests)[] | $one | .events // [] | $page | map({event: \"labeled\", created_at, actor: {login: .author}, label: {name: .label}})" ;;
     "issues/$number/dependencies/blocked_by")
       filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue(\$all))" ;;
     "issues/$number/sub_issues")

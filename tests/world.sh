@@ -15,7 +15,7 @@
 #   labels: [todo]
 #   issues:
 #     - { number: 5, title: A, body: B, state: closed, author: ann, created_at: 2026-01-01T00:00:00Z,
-#         labels: [todo], blocked_by: [4], sub_issues: [3],
+#         labels: [todo], labeled_by: ann, labeled_at: ..., blocked_by: [4], sub_issues: [3],
 #         comments: [{ author: ann, body: Hi, created_at: ..., association: MEMBER }] }
 #   pull_requests:              # as an issue without blocked_by and sub_issues, and also:
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
@@ -23,6 +23,7 @@
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
 #         statuses: [{ context: ci, state: pending }], closes: [5], reviews: [{ author: ann, body: Hi }],
 #         review_comments: [{ author: ann, body: On this line }] }
+# Its labels were set by the bot of the routines when it was created, unless labeled_by and labeled_at say more.
 # reviews and review_comments take an association too; it is OWNER for the author `owner`, else NONE.
 # closes: issues linked to it on GitHub; the text of a pull request makes no link here.
 # A pull request's sha is the tip of its head branch on the remote unless it is given. Its checks,
@@ -76,10 +77,12 @@ given_github() {
     def item: .number as $n
       | { title: "Number \($n)", body: "", author: "owner", labels: [], created_at: stamp($n), comments: [],
           state: (if .merged_at then "closed" else "open" end) } + .
+      | .events = ((.labeled_by // "github-actions[bot]") as $by | (.labeled_at // .created_at) as $at | .labels | map({label: ., author: $by, created_at: $at}))
+      | del(.labeled_by, .labeled_at)
       | .comments |= map(known("comment"; ["author", "body", "created_at", "association"])
           | { author: "owner", body: "", created_at: stamp($n) } + .
           | { association: (if .author == "owner" then "OWNER" else "NONE" end) } + .);
-    ["number", "title", "body", "state", "author", "labels", "created_at", "comments"] as $shared
+    ["number", "title", "body", "state", "author", "labels", "created_at", "comments", "labeled_by", "labeled_at"] as $shared
     | (. // {}) | known("top-level"; ["labels", "issues", "pull_requests"])
     | { labels: (.labels // []),
         issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues"]) | { blocked_by: [], sub_issues: [] } + item)),

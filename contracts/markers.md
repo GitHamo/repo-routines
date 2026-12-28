@@ -45,6 +45,9 @@ ask again. The footer of that comment names the script instead of a role.
 A marker of `next-step` belongs to a kit script too: it counts one rejected round of a pull request, and
 its comment says why the round was rejected. The rounds are those markers since the owner's last comment.
 
+A marker of `release-crashed` belongs to a kit script as well: it counts one run that claimed an issue and
+ended without a pull request. Its revision is the time of that claim.
+
 Every comment also ends with the visible footer:
 
 ```

@@ -214,10 +214,50 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-blocked.sh"
 
-  # resolve-issue starts here. Its tester and reviewer are the jobs below, shared with vet-prs.
-  planner:
+  # resolve-issue starts here. Not a session: a script releases what crashed runs left claimed, and finds an
+  # unfinished pull request. Then the run takes no new issue, but goes on with that one: at the tester (step
+  # judge) or at round 2 (step implement). Two rounds are enough there: a rejected pull request has used one.
+  resume:
     needs: start
     if: needs.start.outputs.routine == 'resolve-issue'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      pr: ${{ steps.resume.outputs.pr }}
+      issue: ${{ steps.resume.outputs.issue }}
+      step: ${{ steps.resume.outputs.step }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Clean up after a crash and find unfinished work
+        id: resume
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/resume.sh"
+
+  # Its tester and reviewer are the jobs below, shared with vet-prs.
+  planner:
+    needs: [start, resume]
+    if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -310,6 +350,7 @@ jobs:
     outputs:
       branch: ${{ steps.branch.outputs.branch }}
       packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -404,14 +445,15 @@ jobs:
           PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
           NUMBER: ${{ needs.pick.outputs.issue }}
           BRANCH: ${{ needs.implementer.outputs.branch }}
+          MINUTES: ${{ needs.implementer.outputs.minutes }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/deliver.sh"
 
   # vet-prs, and resolve-issue once there is a pull request, also when the implementer's session failed.
   # The reviewer also judges when the tester rejected the pull request or its session failed.
   tester:
-    needs: [start, implementer, deliver]
-    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
+    needs: [start, resume, implementer, deliver]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge'))) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -441,15 +483,15 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: tester
-          number: ${{ needs.deliver.outputs.pr || needs.start.outputs.number }}
+          number: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr || needs.start.outputs.number }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
   reviewer:
-    needs: [start, implementer, deliver, tester]
-    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
+    needs: [start, resume, implementer, deliver, tester]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge'))) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -478,7 +520,7 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: reviewer
-          number: ${{ needs.deliver.outputs.pr || needs.start.outputs.number }}
+          number: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr || needs.start.outputs.number }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
@@ -487,8 +529,8 @@ jobs:
   # Not a session: waits for CI of the pull request, because failing CI rejects it too. Always
   # on GitHub's machines: a self-hosted machine runs one job at a time, and CI may need that same one.
   ci:
-    needs: [start, implementer, deliver, tester, reviewer]
-    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '' }}
+    needs: [start, resume, implementer, deliver, tester, reviewer]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -512,15 +554,15 @@ jobs:
       - name: Wait for CI
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.deliver.outputs.pr }}
+          NUMBER: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/wait-for-ci.sh"
 
   # Not a session: a script decides if the implementer goes on, the run stops or the owner is asked.
   next:
-    needs: [start, deliver, tester, reviewer, ci]
-    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '' }}
+    needs: [start, resume, deliver, tester, reviewer, ci]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge') }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:
@@ -548,16 +590,16 @@ jobs:
         id: next
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.deliver.outputs.pr }}
+          NUMBER: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/next-step.sh"
 
-  # Round 2: only when round 1 was rejected and there is time. The implementer gets the findings and goes on
+  # Round 2: only when round 1, or a round of an earlier run, was rejected and there is time. The implementer gets the findings and goes on
   # with the same pull request. Without new commits nothing is judged again, and the run stops.
   implementer-2:
-    needs: [start, pick, deliver, reviewer, next]
-    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && needs.next.outputs.step == 'round' }}
+    needs: [start, resume, pick, deliver, reviewer, next]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && (needs.next.outputs.step == 'round' || needs.resume.outputs.step == 'implement') }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -568,6 +610,7 @@ jobs:
     outputs:
       branch: ${{ steps.branch.outputs.branch }}
       packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -583,7 +626,7 @@ jobs:
         id: branch
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ needs.deliver.outputs.pr }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/continue-branch.sh"
       - name: See how long the session may take
@@ -599,8 +642,8 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: implementer
-          number: ${{ needs.pick.outputs.issue }}
-          pull_request: ${{ needs.deliver.outputs.pr }}
+          number: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          pull_request: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
@@ -623,8 +666,8 @@ jobs:
           retention-days: 1
 
   deliver-2:
-    needs: [start, pick, deliver, next, implementer-2]
-    if: ${{ always() && needs.start.outputs.routine == 'resolve-issue' && needs.next.outputs.step == 'round' }}
+    needs: [start, resume, pick, deliver, next, implementer-2]
+    if: ${{ always() && needs.start.outputs.routine == 'resolve-issue' && (needs.next.outputs.step == 'round' || needs.resume.outputs.step == 'implement') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -657,9 +700,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
-          NUMBER: ${{ needs.pick.outputs.issue }}
-          PR: ${{ needs.deliver.outputs.pr }}
+          NUMBER: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           BRANCH: ${{ needs.implementer-2.outputs.branch }}
+          MINUTES: ${{ needs.implementer-2.outputs.minutes }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/deliver.sh"
 
@@ -806,7 +850,7 @@ jobs:
 
   # Round 3, the last one.
   implementer-3:
-    needs: [start, pick, deliver, reviewer-2, next-2]
+    needs: [start, resume, pick, deliver, reviewer-2, next-2]
     if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && needs.next-2.outputs.step == 'round' }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
@@ -818,6 +862,7 @@ jobs:
     outputs:
       branch: ${{ steps.branch.outputs.branch }}
       packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -833,7 +878,7 @@ jobs:
         id: branch
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ needs.deliver.outputs.pr }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/continue-branch.sh"
       - name: See how long the session may take
@@ -849,8 +894,8 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: implementer
-          number: ${{ needs.pick.outputs.issue }}
-          pull_request: ${{ needs.deliver.outputs.pr }}
+          number: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          pull_request: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
@@ -873,7 +918,7 @@ jobs:
           retention-days: 1
 
   deliver-3:
-    needs: [start, pick, deliver, next-2, implementer-3]
+    needs: [start, resume, pick, deliver, next-2, implementer-3]
     if: ${{ always() && needs.start.outputs.routine == 'resolve-issue' && needs.next-2.outputs.step == 'round' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -907,9 +952,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
-          NUMBER: ${{ needs.pick.outputs.issue }}
-          PR: ${{ needs.deliver.outputs.pr }}
+          NUMBER: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           BRANCH: ${{ needs.implementer-3.outputs.branch }}
+          MINUTES: ${{ needs.implementer-3.outputs.minutes }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/deliver.sh"
 
@@ -1059,8 +1105,8 @@ jobs:
   # that ran: next-3 is skipped only once it is clear that it will not run. Also runs when a
   # session failed, so that the label does not stay on what is no longer finished.
   ready-to-merge:
-    needs: [start, deliver, tester, reviewer, ci, next-3]
-    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
+    needs: [start, resume, deliver, tester, reviewer, ci, next-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.pr != ''))) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:

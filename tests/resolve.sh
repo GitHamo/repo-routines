@@ -96,7 +96,7 @@ check "the decision waits for both verdicts and CI" '[ "$(jobs ready-to-merge "(
 # branch is prepared, and which pull request and artifact it is. scripts/check-policies.sh checks the order.
 copies="$(yq -o=json -I0 .jobs "$workflow" | jq -r 'def bare: del(.needs, .if)
     | .steps |= map(select(.id != "branch") | del(.with.pull_request, .with.number, .env.PR, .env.LAST_ROUND))
-    | tojson | gsub("(?<job>implementer|deliver|implementer-work)-[23]"; .job) | gsub("(?<job>needs\\.[a-z]+)-[23]"; .job);
+    | tojson | gsub(" \\|\\| needs\\.resume\\.outputs\\.(pr|issue)"; "") | gsub("(?<job>implementer|deliver|implementer-work)-[23]"; .job) | gsub("(?<job>needs\\.[a-z]+)-[23]"; .job);
   . as $jobs | ("implementer", "deliver", "tester", "reviewer", "ci", "next") as $job | ("-2", "-3") as $n
   | "\($job)\($n) \(($jobs[$job] | bare) == ($jobs[$job + $n] | bare))"')"
 check "rounds 2 and 3 do the same as round 1" '[ "$(grep -c " true$" <<<"$copies")" = 12 ] || { echo "$copies"; false; }'
@@ -106,6 +106,6 @@ for n in "" -2; do
 done
 check "every round checks its time again when its machine is there" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[to_entries[] | select(any(.value.steps[]?; .env.STARTS_ROUND == \"true\")) | .key] | join(\" \")" -r)" = "implementer implementer-2 implementer-3" ]'
 check "only the last round knows that none follows" '[ "$(yq "[.jobs[].steps[] | select(.env.LAST_ROUND)] | length" "$workflow")" = 1 ] && [ "$(jobs next-3 ".steps[-1].env.LAST_ROUND")" = true ]'
-check "a further round knows its pull request" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[\"implementer-2\", \"implementer-3\"].steps[] | select(.uses // \"\" | endswith(\"/run-role\")) | .with.pull_request == \"\${{ needs.deliver.outputs.pr }}\"] == [true, true]")" = true ]'
+check "a further round knows its pull request" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[\"implementer-2\", \"implementer-3\"].steps[] | select(.uses // \"\" | endswith(\"/run-role\")) | .with.pull_request == \"\${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}\"] == [true, true]")" = true ]'
 check "the final decision waits for the last round" '[ "$(jobs ready-to-merge ".needs | index(\"next-3\") != null")" = true ]'
-check "every script that needs the end of the run gets it" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[].steps[] | select(.run // \"\" | test(\"(session-time|pick-issue|wait-for-ci|next-step)\\\\.sh\")) | .env.DEADLINE == \"\${{ needs.start.outputs.deadline }}\"] | (length > 15) and all")" = true ]'
+check "every script that needs the end of the run gets it" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[].steps[] | select(.run // \"\" | test(\"(session-time|resume|pick-issue|wait-for-ci|next-step)\\\\.sh\")) | .env.DEADLINE == \"\${{ needs.start.outputs.deadline }}\"] | (length > 15) and all")" = true ]'

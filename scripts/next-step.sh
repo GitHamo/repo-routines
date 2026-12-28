@@ -56,16 +56,14 @@ if [ -z "$reasons" ]; then
 fi
 
 # The commits of the rejected rounds since the owner's last comment, review text or comment on a line.
-# In an organization, any member of it counts as the owner.
-owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""'
 # shellcheck disable=SC2016  # $at belongs to jq
 comments="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100" --jq '.[] | .created_at as $at
-  | if '"$owner"' then "\($at) owner"
+  | if '"$by_owner"' then "\($at) owner"
     elif .user.login == "github-actions[bot]" then (.body // "") | split("\n")[]
       | scan("'"$(marker_line next-step "$NUMBER")"'") | "\($at) round \(.[0][:12])"
     else empty end')"
-reviews="$(gh api --paginate "repos/$repo/pulls/$NUMBER/reviews?per_page=100" --jq ".[] | select($owner) | \"\(.submitted_at) owner\"")"
-on_lines="$(gh api --paginate "repos/$repo/pulls/$NUMBER/comments?per_page=100" --jq ".[] | select($owner) | \"\(.created_at) owner\"")"
+reviews="$(gh api --paginate "repos/$repo/pulls/$NUMBER/reviews?per_page=100" --jq ".[] | select($by_owner) | \"\(.submitted_at) owner\"")"
+on_lines="$(gh api --paginate "repos/$repo/pulls/$NUMBER/comments?per_page=100" --jq ".[] | select($by_owner) | \"\(.created_at) owner\"")"
 rejected="$(printf '%s\n' "$comments" "$reviews" "$on_lines" | LC_ALL=C sort |
   awk '$2 == "owner" { list = "" } $2 == "round" { list = list $3 "\n" } END { printf "%s", list }' | sort -u)"
 revision="${sha:0:12}"

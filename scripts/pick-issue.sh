@@ -41,24 +41,15 @@ for issue in $parents; do
 done
 touch "$work/blockers" "$work/parents"
 
-# An open pull request is for an issue when GitHub links them, when its text says that it closes the
-# issue (GitHub only links those into the default branch), or when a routine made its branch.
 gh pr list --state open --limit 1000 --json number,body,headRefName,closingIssuesReferences > "$work/prs.json"
+prs_of_issues "$work/prs.json" > "$work/prs-of-issues.json"
 
 labels="$(yq -o=json -I0 '.labels' "$(routines_config)")"
 result="$(jq -n --slurpfile issues "$work/issues.json" --slurpfile blockers "$work/blockers" --slurpfile parents "$work/parents" \
-  --slurpfile prs "$work/prs.json" --arg repo "$repo" --arg prefix "$(config_get branch_prefix)" '
-    ($repo | ascii_downcase) as $repo
-    | {issues: $issues[0], parents: ($parents | unique),
-       blockers: (reduce $blockers[] as $b ({}; .[$b.issue] += [$b | {id, url}])),
-       pull_requests: (reduce ($prs[0] | sort_by(-.number))[] as $pr ({};
-         reduce (
-           ($pr.closingIssuesReferences[] | ("/\($repo)/issues/\(.number)" as $end | select(.url | ascii_downcase | endswith($end))) | .number | tostring),
-           ($pr.body // "" | ascii_downcase
-             | scan("\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(\\S*?)(?:#|/issues/)(\\d+)\\b")
-             | select(.[0] | IN("", $repo, "https://github.com/\($repo)")) | .[1]),
-           ($pr.headRefName | select(startswith($prefix + "issue-")) | ltrimstr($prefix + "issue-") | scan("^\\d+"))
-         ) as $n (.; .[$n] = $pr.number)))}' |
+  --slurpfile prs "$work/prs-of-issues.json" '
+    {issues: $issues[0], parents: ($parents | unique),
+     blockers: (reduce $blockers[] as $b ({}; .[$b.issue] += [$b | {id, url}])),
+     pull_requests: ($prs[0] | map_values(.[0].number))}' |
   jq --argjson labels "$labels" --arg given "$number" -f "$KIT/scripts/rank-issues.jq")"
 
 from_result() { jq -r "$1" <<<"$result" | tr -d '\r'; }

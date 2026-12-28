@@ -88,6 +88,44 @@ marker_line() {
   printf '%s' '^\\s*<!-- *routine:(?:'"$names"') +item:pr#'"$2"' +rev:([0-9a-f]{12,40}) *-->\\s*$'
 }
 
+# jq: a comment or review with text by the owner. In an organization, any member of it counts as the owner.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+by_owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""'
+
+# Prints when a routine claimed issue $1 (labels.in_progress), as GitHub writes it. Prints nothing when the
+# issue has no claim, or when someone else set the label last. Needs gh.
+claimed_at() {
+  local repo label issue events
+  repo="$(config_get repo)"
+  label="$(config_get labels.in_progress)"
+  [ -n "$label" ] || return 0
+  issue="$(gh api "repos/$repo/issues/$1")" || return 1
+  events="$(gh api --paginate "repos/$repo/issues/$1/events?per_page=100")" || return 1
+  jq -rs --arg label "$label" --argjson issue "$issue" '
+    def is_claim: .name // "" | ascii_downcase == ($label | ascii_downcase);
+    if any($issue.labels[]; is_claim) then
+      add // [] | map(select(.event == "labeled" and (.label | is_claim))) | sort_by(.created_at) | last
+      | select(.actor.login? == "github-actions[bot]") | .created_at
+    else empty end' <<<"$events" | tr -d '\r'
+}
+
+# Reads pull requests from file $1 (gh pr list with number, body, headRefName and closingIssuesReferences)
+# and prints which issues they are for, as JSON: { "ISSUE": [pull requests, oldest first] }. One is for an
+# issue when GitHub links them, when its text says that it closes the issue (GitHub only links those into the
+# default branch), or when a routine made its branch.
+prs_of_issues() {
+  jq --arg repo "$(config_get repo)" --arg prefix "$(config_get branch_prefix)issue-" '
+    ($repo | ascii_downcase) as $repo
+    | reduce (sort_by(.number))[] as $pr ({};
+        reduce ([
+          ($pr.closingIssuesReferences[] | ("/\($repo)/issues/\(.number)" as $end | select(.url | ascii_downcase | endswith($end))) | .number | tostring),
+          ($pr.body // "" | ascii_downcase
+            | scan("\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(\\S*?)(?:#|/issues/)(\\d+)\\b")
+            | select(.[0] | IN("", $repo, "https://github.com/\($repo)")) | .[1]),
+          ($pr.headRefName | select(startswith($prefix)) | ltrimstr($prefix) | scan("^\\d+"))
+        ] | unique[]) as $n (.; .[$n] += [$pr]))' "$1"
+}
+
 # Did role $1 judge commit $3 of pull request $2 last? Prints true or false, from the newest marker in
 # its comments and reviews (contracts/markers.md): the verdict labels say what that judgement was.
 # Anyone can write a marker, so only those written with the job's own token count. Needs gh.
