@@ -30,20 +30,14 @@ inputs:
     description: Optional token for private Composer/npm packages (used only while installing)
     required: false
     default: ""
-  kit_path:
-    description: Where the kit was checked out, relative to the workspace. The action setup-project only knows the default
-    required: false
-    default: .routines-kit
 
 runs:
   using: composite
   steps:
     - name: Keep the kit out of git
       shell: bash
-      env:
-        KIT_PATH: ${{ inputs.kit_path }}
       run: |
-        echo "/${KIT_PATH}/" >> .git/info/exclude
+        echo "/.routines-kit/" >> .git/info/exclude
         echo "/.routines-out/" >> .git/info/exclude
         rm -rf .routines-out
 
@@ -51,7 +45,7 @@ runs:
       id: cfg
       shell: bash
       env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        KIT: ${{ github.workspace }}/.routines-kit
         ROLE: ${{ inputs.role }}
       run: bash "$KIT/scripts/read-config.sh"
 
@@ -60,7 +54,7 @@ runs:
       if: inputs.role == 'tester' || inputs.role == 'reviewer'
       shell: bash
       env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        KIT: ${{ github.workspace }}/.routines-kit
         ROLE: ${{ inputs.role }}
         NUMBER: ${{ inputs.number }}
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -80,7 +74,7 @@ runs:
       if: inputs.pull_request != ''
       shell: bash
       env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        KIT: ${{ github.workspace }}/.routines-kit
         NUMBER: ${{ inputs.pull_request }}
         GH_TOKEN: ${{ inputs.gh_token }}
       run: bash "$KIT/scripts/findings.sh" > "$RUNNER_TEMP/routine-findings.md"
@@ -89,7 +83,7 @@ runs:
       id: build
       shell: bash
       env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        KIT: ${{ github.workspace }}/.routines-kit
         ROLE: ${{ inputs.role }}
         NUMBER: ${{ inputs.number }}
         PULL_REQUESTS: ${{ steps.prs.outputs.prs }}
@@ -149,7 +143,7 @@ runs:
       if: inputs.role == 'cleaner'
       shell: bash
       env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
+        KIT: ${{ github.workspace }}/.routines-kit
         GH_TOKEN: ${{ inputs.gh_token }}
         DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
       run: bash "$KIT/scripts/merged-branches.sh"

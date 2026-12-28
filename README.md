@@ -92,9 +92,10 @@ out (`scripts/resume.sh`), and takes a new issue only when there is nothing. A r
 Before it picks an issue, a run tests the newest base branch with your `commands.test` and `commands.test_js`, whatever CI
 says. A command that fails runs once more. After two failures in a row a script opens one ready bug with the end of the
 output, or reuses the open one, and the run works on that bug instead of its normal pick. While that bug waits for you
-or for the merge of its pull request, no new issue is taken. Known forms of secrets and the values in your `.env` files are removed from
+(at size L, or after you closed its pull request) or for the merge of its pull request, no new issue is taken. Known forms of secrets and the values in your `.env` files are removed from
 the output, but no filter knows every secret: keep them out of your test output. The base branch is not tested when you gave an issue, without a
-test command, or with 30 minutes or less left; the run then says so. The tests may take up to 30 minutes.
+test command, or with 25 minutes or less left; the run then says so. The tests may take up to 30 minutes; when they do
+not end in time, the run goes on without a result. When the install command fails, the run stops: no session could work then.
 
 A run may take 150 minutes. With a `time_window` in `.routines/config.yml`, a run that starts inside the window
 ends by its end instead, also after a late start:

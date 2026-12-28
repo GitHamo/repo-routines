@@ -11,6 +11,10 @@ change nothing and say why in your report when it is closed, is a pull request, 
 `{{labels.wontfix}}` or `{{labels.planning_map}}`, or is the parent of open sub-issues. Size it when it has no size, and look
 for blockers. The owner decided that it is worth its size: at size L, do not add `{{labels.needs_decision}}` and do not suggest a split.
 
+One given issue is different: a bug whose text ends with the marker of `routine:report-base`. A script opened it because the
+tests fail on the base branch, and gave it to you; the owner did not. Only size it, when it has no size. Do not look for
+blockers: nothing else is picked before it. At size L, do add `{{labels.needs_decision}}` and suggest a split, as in step 2.
+
 ## Steps
 1. List the candidates: open issues with `{{labels.ready}}`, whether a human or the triager added it, and none of
    `{{labels.in_progress}}`, `{{labels.needs_decision}}`, `{{labels.ready_for_human}}`,

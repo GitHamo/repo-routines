@@ -10,10 +10,11 @@ def max_text: 6000;
 gsub("\u001b\\[[0-9;?]*[ -/]*[@-~]"; "") | gsub("\r\n?"; "\n") | gsub("[\u0000-\u0008\u000b-\u001f]"; "")
 | reduce $secrets[] as $secret (.; split($secret) | join(removed))
 | gsub("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\\z)"; removed)
-| gsub("\\b(?:gh[pousr]_\\w{20,}|github_pat_\\w{20,}|sk-[\\w-]{16,}|xox[abeprs]-[\\w-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[\\w-]{8,}\\.[\\w-]{8,}\\.[\\w-]*)"; removed)
+| gsub("\\b(?:gh[pousr]_\\w{20,}|github_pat_\\w{20,}|sk[-_][\\w-]{16,}|AIza[\\w-]{30,}|xox[abeprs]-[\\w-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[\\w-]{8,}\\.[\\w-]{8,}\\.[\\w-]*)"; removed)
 | gsub("(?<before>://[^\\s:/@]*:)[^\\s/@]+@"; .before + removed + "@")
+| gsub("(?<before>://)[^\\s:/@]{20,}@"; .before + removed + "@")
 | gsub("(?<before>\\b(?:bearer|basic)\\s+)[\\w+/=.~-]{8,}"; .before + removed; "i")
-| gsub("(?<before>[\\w.-]*(?:password|passwd|secret|token|api[_-]?key|app_key|private_key|credential)[\\w.-]*[\"']?\\s*(?:=>|[=:])\\s*)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s,;]+)"; .before + removed; "i")
+| gsub("(?<before>[\\w.-]*(?:password|passwd|[_-]pass\\b|[_-]pwd\\b|secret|token(?!s\\b)|api[_-]?key|app_key|private_key|credential)[\\w.-]*[\"']?\\s*(?:=>|[=:])\\s*)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s,;]+)"; .before + removed; "i")
 # No end of the code block, no hidden comment that looks like a marker.
 | gsub("```"; "'''") | gsub("~~~"; "---") | gsub("<!--"; "<!- -")
 | sub("\\s+\\z"; "") | split("\n") | length as $all

@@ -45,7 +45,7 @@ the text that names the blocker, or the script makes the link again.
 | `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
 | `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
-| `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed |
+| `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed; on the bug about a broken base branch, when a merged PR did not help |
 | `{{labels.source_auditor}}` | Opened by auditor | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |
 

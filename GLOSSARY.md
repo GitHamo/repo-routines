@@ -68,7 +68,7 @@ The role that finds and removes stale routine branches.
 ### Issues
 
 **Ready issue**:
-An issue whose triage is finished, whether a human or the triager finished it.
+An issue whose triage is finished, whether a human or the triager finished it. A bug about a broken base branch is ready from the start.
 _Avoid_: Todo, verified
 
 **Shortlist**:

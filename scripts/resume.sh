@@ -62,7 +62,7 @@ fi
 if [ -n "$claimed" ]; then
   # Also merged and closed ones: an issue stays open when its pull request goes into another branch than
   # the default one, and what a human closed is no crash.
-  gh pr list --state all --limit 1000 --json number,state,createdAt,body,headRefName,closingIssuesReferences > "$work/prs.json"
+  list_prs all > "$work/prs.json"
   prs_of_issues "$work/prs.json" > "$work/prs-of-issues.json"
 fi
 for issue in $claimed; do

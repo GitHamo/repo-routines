@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # After scripts/test-base.sh found the base branch broken: opens one ready bug with the output of the failed
 # commands, or reuses the open one. Its marker (contracts/markers.md) recognises it.
-# The bug may still be claimed for a pull request that is merged or closed and did not help. Then the claim is
-# released, with the new output in a comment, so that it can be picked again.
+# The bug may still be claimed for a pull request that was merged but did not help. Then the claim is released,
+# with the new output in a comment, so that it can be picked again. One that a human closed was turned down, so
+# the claim then stays.
 # The output is cleaned of secrets and cut by scripts/clean-output.jq.
 # Writes the step output bug: its number. Runs in the same job and checkout as test-base.sh. Needs KIT and a
 # GH_TOKEN with issues: write and pull-requests: read.
@@ -16,20 +17,19 @@ export GH_REPO="$repo"
 base="$(config_get base_branch)"
 in_progress="$(config_get labels.in_progress)"
 sha="$(git rev-parse HEAD)"
-found="${RUNNER_TEMP:-/tmp}/base-branch"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Values that must not appear: of variables with a telling name, in the environment and the project's .env files.
 secrets="$({ env; cat .env .env.* 2> /dev/null || true; } | jq -Rn '[inputs
   | capture("^\\s*(?:export\\s+)?(?<name>\\w+)=(?<value>.*?)\\s*$")
-  | select(.name | test("password|passwd|secret|token|key|credential|auth(?!or)|dsn"; "i"))
+  | select(.name | test("password|passwd|_pass$|_pwd$|secret|token|key|credential|auth(?!or)|dsn"; "i"))
   | .value | gsub("^[\"\u0027]|[\"\u0027]$"; "") | select(length >= 8)] | unique | sort_by(-length)')"
 
 text() {
   local file
   echo "The tests of \`$base\` failed twice in a row at commit $sha. Until this is fixed, \`resolve-issue\` takes no other issue."
-  for file in "$found"/*.command; do
+  for file in "$base_failures"/*.command; do
     # shellcheck disable=SC2016  # Markdown, nothing to expand
     printf '\n`%s`\n\n```text\n' "$(cat "$file")"
     # Far more than what is kept, so that a secret is still whole when it is looked for.
@@ -59,8 +59,12 @@ else
   outcome="#$bug is open for it already"
   claim="$(claimed_at "$bug")"
   if [ -n "$claim" ]; then
-    gh pr list --state open --limit 1000 --json number,body,headRefName,closingIssuesReferences > "$work/prs.json"
-    if [ "$(prs_of_issues "$work/prs.json" | jq --arg bug "$bug" 'has($bug)' | tr -d '\r')" = false ]; then
+    list_prs all > "$work/prs.json"
+    # The newest pull request since the claim, or an open one.
+    state="$(prs_of_issues "$work/prs.json" | jq -r --arg bug "$bug" --arg claim "$claim" '
+      [.[$bug] // [] | .[] | select(.state == "OPEN" or .createdAt >= $claim) | .state]
+      | if index("OPEN") then "OPEN" else last // "" end' | tr -d '\r')"
+    if [ "$state" = MERGED ]; then
       gh issue comment "$bug" --body-file "$work/text.md" > /dev/null
       gh issue edit "$bug" --remove-label "$in_progress" > /dev/null
       outcome+=", and can be picked again"

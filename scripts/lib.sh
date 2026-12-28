@@ -46,11 +46,15 @@ minutes_left() {
   echo $(((DEADLINE - $(now)) / 60))
 }
 
+# Where scripts/test-base.sh leaves what failed for scripts/report-base.sh, in the same job.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+base_failures="${RUNNER_TEMP:-/tmp}/base-branch"
+
 # How many minutes the tests of the base branch may take: up to 30, but what a round needs is kept. May be negative.
 base_minutes() {
   local left
   left="$(minutes_left)" || return 1
-  left=$((left - round_minutes - reserve_minutes))
+  left=$((left - round_minutes))
   echo $((left < 30 ? left : 30))
 }
 
@@ -145,7 +149,10 @@ claimed_at() {
     else empty end' <<<"$events" | tr -d '\r'
 }
 
-# Reads pull requests from file $1 (gh pr list with number, body, headRefName and closingIssuesReferences)
+# Prints the newest pull requests in state $1 (open, closed, merged or all) as prs_of_issues reads them. Needs gh.
+list_prs() { gh pr list --state "$1" --limit 1000 --json number,state,createdAt,body,headRefName,closingIssuesReferences; }
+
+# Reads pull requests from file $1 (as list_prs prints them)
 # and prints which issues they are for, as JSON: { "ISSUE": [pull requests, oldest first] }. One is for an
 # issue when GitHub links them, when its text says that it closes the issue (GitHub only links those into the
 # default branch), or when a routine made its branch.

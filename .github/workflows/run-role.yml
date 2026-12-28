@@ -255,8 +255,9 @@ jobs:
         run: bash "$KIT/scripts/resume.sh"
 
   # Not a session: scripts run the project's own tests on the base branch. When it is broken, the run works on
-  # the bug about it instead of its normal pick. The project's code runs in a step without any token. A run
-  # for a given issue passes through without a test. A failure in this job stops the run.
+  # the bug about it instead of its normal pick. The step that tests gets no token. A run for a given issue
+  # passes through without a test. A failure in this job stops the run, also when the project cannot be
+  # installed: no session could work on it then.
   base:
     needs: [start, resume]
     if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
@@ -267,7 +268,7 @@ jobs:
       issues: write
       pull-requests: read
     outputs:
-      number: ${{ steps.report.outputs.bug || needs.start.outputs.number }}
+      bug: ${{ steps.report.outputs.bug }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -350,7 +351,7 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: planner
-          number: ${{ needs.base.outputs.number }}
+          number: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
@@ -386,14 +387,15 @@ jobs:
       - name: Link blockers and mirror them in the label
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.base.outputs.number }}
+          NUMBER: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-blocked.sh"
       - name: Pick the issue
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.base.outputs.number }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          BUG: ${{ needs.base.outputs.bug }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/pick-issue.sh"

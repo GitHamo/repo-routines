@@ -5,7 +5,8 @@
 #          blockers: { "NUMBER": [{id, url}] }     open blockers, from GitHub's blocking links
 #          pull_requests: { "NUMBER": PR }         the open pull request for an issue
 #          parents: [NUMBER] }                     issues with open sub-issues
-# $labels: the config's labels. $given: the number of the issue the owner gave, or "".
+# $labels: the config's labels. $given: the number of the only issue that may be picked, or "". It needs no size;
+# $large_too: it may also have size L.
 #
 # Output: { candidates: [{number, why}] in the order to pick them,
 #           left_out: [{number, reasons: []}],     ready issues only, and the given one
@@ -58,8 +59,7 @@
          (if labelled("in_progress") then "it is already claimed" else empty end),
          (if labelled("duplicate") then "it is a duplicate" else empty end),
          (if labelled("wontfix") then "it will not be done" else empty end),
-         # The owner may give an issue of any size.
-         (if $given == ($n | tostring) then empty elif $size == null then "it has no size yet" elif $size == "L" then "size L is too large" else empty end)]}
+         (if $given == ($n | tostring) and ($large_too or $size != "L") then empty elif $size == null then "it has no size yet" elif $size == "L" then "size L is too large" else empty end)]}
     | .rank = [(if .shortlisted then 0 else 1 end), ({S: 0, M: 1, L: 2}[.size // "L"]), (if .bug then 0 else 1 end)])
 | . as $all
 | (map({key: (.number | tostring), value: .}) | from_entries) as $issue

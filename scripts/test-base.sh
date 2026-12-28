@@ -12,17 +12,17 @@ set -euo pipefail
 source "$KIT/scripts/lib.sh"
 
 minutes="$(base_minutes)"
-end=$((SECONDS + minutes * 60))
-found="${RUNNER_TEMP:-/tmp}/base-branch"
-rm -rf "$found"
-mkdir -p "$found"
+end=$((SECONDS + ${BASE_SECONDS:-$((minutes * 60))}))   # the self-test sets BASE_SECONDS
+rm -rf "$base_failures"
+mkdir -p "$base_failures"
 
 # try COMMAND OUTPUT: passed, failed or unfinished.
 try() {
   local left=$((end - SECONDS)) code=0
   if [ "$left" -le 0 ]; then echo unfinished; return; fi
   timeout --kill-after=10 "$left" bash -euo pipefail -c "$1" > "$2" 2>&1 < /dev/null || code=$?
-  case "$code" in 0) echo passed ;; 124 | 137) echo unfinished ;; *) echo failed ;; esac
+  # A command can end with the exit code of timeout by itself, so the clock decides.
+  if [ "$code" = 0 ]; then echo passed; elif [ "$SECONDS" -ge "$end" ]; then echo unfinished; else echo failed; fi
 }
 
 state=green
@@ -32,14 +32,14 @@ for key in test test_js; do
   command="$(config_get "commands.$key")"
   [ -n "$command" ] || continue
   n=$((n + 1))
-  result="$(try "$command" "$found/$n.output")"
+  result="$(try "$command" "$base_failures/$n.output")"
   if [ "$result" = failed ]; then
-    result="$(try "$command" "$found/$n.output")"
+    result="$(try "$command" "$base_failures/$n.output")"
     if [ "$result" = passed ]; then result="failed once, then passed"; elif [ "$result" = failed ]; then result="failed twice"; fi
   fi
   report+="- \`$command\`: $result"$'\n'
   case "$result" in
-    "failed twice") state=broken; printf '%s\n' "$command" > "$found/$n.command" ;;
+    "failed twice") state=broken; printf '%s\n' "$command" > "$base_failures/$n.command" ;;
     unfinished) if [ "$state" = green ]; then state=unknown; fi ;;
   esac
 done
