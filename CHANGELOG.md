@@ -49,6 +49,8 @@ or `.routines/overrides/`.
 - A `resolve-issue` run without a given issue first resumes the oldest unfinished pull request of an earlier run,
   at the tester or at the implementer; after two resumes without result it gets `needs-decision`. A claimed issue without a pull request is released; after two such crashes
   it gets `needs-decision`. A run stopped by the Claude usage limit is a crash too.
+- `resolve-issue` tests the base branch with the project's own commands before it picks an issue. When a command
+  fails twice in a row, it opens one ready bug with the output, or reuses the open one, and works on that first.
 - New setting `time_window` (`start`, `end`, `timezone`): a run that starts inside it ends by its end. Any
   other run may take 150 minutes. A round starts only with 25 minutes left, and no session gets more time
   than the run has left. A self-hosted machine needs time zone data for a `timezone` other than UTC.

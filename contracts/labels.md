@@ -36,10 +36,10 @@ the text that names the blocker, or the script makes the link again.
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
 | `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor | triager |
-| `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager | a human |
+| `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager; a kit script, on the bug about a broken base branch | a human |
 | `{{labels.duplicate}}` | Same as another issue; a comment names it. Nothing runs on it | triager | a human (who also closes it) |
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | triager | triager, when the issue was updated and now verifies |
-| `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a human | a human |
+| `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a kit script, on the bug about a broken base branch; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate. Only S and M are picked on their own; L first needs a split, or a run for that issue | planner, when there is none; a human | a human |
 | `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
 | `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |

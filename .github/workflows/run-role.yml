@@ -254,9 +254,73 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/resume.sh"
 
+  # Not a session: scripts run the project's own tests on the base branch. When it is broken, the run works on
+  # the bug about it instead of its normal pick. The project's code runs in a step without any token. A run
+  # for a given issue passes through without a test. A failure in this job stops the run.
+  base:
+    needs: [start, resume]
+    if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      number: ${{ steps.report.outputs.bug || needs.start.outputs.number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      # As for the implementer, who needs the same tools.
+      - name: Read project config
+        id: cfg
+        env:
+          ROLE: implementer
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/read-config.sh"
+      - name: Check out the base branch, if it is to be tested
+        id: prepare
+        env:
+          NUMBER: ${{ needs.start.outputs.number }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/prepare-base.sh"
+      - name: Set up the project
+        if: steps.prepare.outputs.check == 'true'
+        uses: ./.routines-kit/.github/actions/setup-project
+        with:
+          php: ${{ steps.cfg.outputs.php }}
+          php_extensions: ${{ steps.cfg.outputs.php_extensions }}
+          node: ${{ steps.cfg.outputs.node }}
+          install: "true"
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Test the base branch
+        id: test
+        if: steps.prepare.outputs.check == 'true'
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/test-base.sh"
+      - name: Open or find the bug about it
+        id: report
+        if: steps.test.outputs.state == 'broken'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/report-base.sh"
+
   # Its tester and reviewer are the jobs below, shared with vet-prs.
   planner:
-    needs: [start, resume]
+    needs: [start, resume, base]
     if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
@@ -286,7 +350,7 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: planner
-          number: ${{ needs.start.outputs.number }}
+          number: ${{ needs.base.outputs.number }}
           minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
@@ -296,7 +360,7 @@ jobs:
   # the planner just named must become links first. A failure before this job or in it stops the run: no
   # pick is better than a wrong one.
   pick:
-    needs: [start, planner]
+    needs: [start, base, planner]
     if: needs.start.outputs.routine == 'resolve-issue'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
@@ -322,14 +386,14 @@ jobs:
       - name: Link blockers and mirror them in the label
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.start.outputs.number }}
+          NUMBER: ${{ needs.base.outputs.number }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-blocked.sh"
       - name: Pick the issue
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.start.outputs.number }}
+          NUMBER: ${{ needs.base.outputs.number }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/pick-issue.sh"

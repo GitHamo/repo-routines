@@ -46,6 +46,14 @@ minutes_left() {
   echo $(((DEADLINE - $(now)) / 60))
 }
 
+# How many minutes the tests of the base branch may take: up to 30, but what a round needs is kept. May be negative.
+base_minutes() {
+  local left
+  left="$(minutes_left)" || return 1
+  left=$((left - round_minutes - reserve_minutes))
+  echo $((left < 30 ? left : 30))
+}
+
 # Value of a dotted config path, or empty.
 config_get() {
   local key="$1" cfg

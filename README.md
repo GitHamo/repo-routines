@@ -89,6 +89,13 @@ out (`scripts/resume.sh`), and takes a new issue only when there is nothing. A r
   leaves a comment on the issue. After two it gets `needs-decision`; a comment by you starts the count again.
   A claim that you made yourself, by setting `in-progress`, stays.
 
+Before it picks an issue, a run tests the newest base branch with your `commands.test` and `commands.test_js`, whatever CI
+says. A command that fails runs once more. After two failures in a row a script opens one ready bug with the end of the
+output, or reuses the open one, and the run works on that bug instead of its normal pick. While that bug waits for you
+or for the merge of its pull request, no new issue is taken. Known forms of secrets and the values in your `.env` files are removed from
+the output, but no filter knows every secret: keep them out of your test output. The base branch is not tested when you gave an issue, without a
+test command, or with 30 minutes or less left; the run then says so. The tests may take up to 30 minutes.
+
 A run may take 150 minutes. With a `time_window` in `.routines/config.yml`, a run that starts inside the window
 ends by its end instead, also after a late start:
 
@@ -125,6 +132,7 @@ How the roles hand work to each other is defined in [`contracts/labels.md`](cont
 ```
 .github/workflows/run-role.yml     reusable engine: one job per session, each with the fixed permissions of its role
 .github/actions/run-role/          composite action: runtime, prompt, tool list, Claude run
+.github/actions/setup-project/     composite action: PHP, Node and the dependencies of the project
 .github/workflows/kit-ci.yml       lints and tests this repository
 roles/<role>.md                    what each role does (generic, {{placeholders}} for project facts)
 policies/<role>.yml                hard limits: tools, turns, GitHub permissions, labels

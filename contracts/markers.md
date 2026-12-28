@@ -48,6 +48,9 @@ its comment says why the round was rejected. The rounds are those markers since 
 A marker of `release-crashed` belongs to a kit script as well: it counts one run that claimed an issue and
 ended without a pull request. Its revision is the time of that claim.
 
+A marker of `report-base` with `item:finding:broken-base-branch` is on the bug that a kit script opened because
+the tests fail on the base branch. The script reuses that bug while it is open.
+
 Markers of `resume-judge` and `resume-implement` belong to a kit script too: each counts one time that a run
 resumed the pull request at that commit, for a verdict or for new commits.
 
