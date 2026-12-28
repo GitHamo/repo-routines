@@ -25,7 +25,7 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-gh api --paginate "repos/$repo/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))' > "$work/issues.json"
+open_issues > "$work/issues.json"
 
 # issues_with SUMMARY TOTAL: the issues that have such links; the list already says so, which saves many questions.
 issues_with() { jq -r --arg field "$1" --arg total "$2" '.[] | select((.[$field] // {})[$total] != 0) | .number' "$work/issues.json" | tr -d '\r'; }

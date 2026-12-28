@@ -20,13 +20,12 @@ if [ -z "$claim" ]; then echo "No routine has a claim on #$NUMBER"; exit 0; fi
 
 # One line per crash (the claim it ended) and per comment of the owner, oldest first.
 # shellcheck disable=SC2016  # $at belongs to jq
-events="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100" --jq '.[] | .created_at as $at
+comments="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100" --jq '.[] | .created_at as $at
   | if '"$by_owner"' then "\($at) owner"
     elif .user.login == "github-actions[bot]" then (.body // "") | split("\n")[]
-      | scan("^\\s*<!-- *routine:release-crashed +item:issue#'"$NUMBER"' +rev:(\\S+) *-->\\s*$") | "\($at) crash \(.[0])"
+      | scan("^\\s*<!-- *routine:release-crashed +item:issue#'"$NUMBER"' +rev:(\\S+) *-->\\s*$") | "\($at) mark \(.[0])"
     else empty end')"
-crashes="$(printf '%s\n' "$events" | tr -d '\r' | LC_ALL=C sort |
-  awk '$2 == "owner" { list = "" } $2 == "crash" { list = list $3 "\n" } END { printf "%s", list }' | sort -u)"
+crashes="$(printf '%s\n' "$comments" | marks_since_owner)"
 counted=true
 if ! grep -qxF -- "$claim" <<<"$crashes"; then
   counted=false

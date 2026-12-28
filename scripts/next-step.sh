@@ -60,12 +60,11 @@ fi
 comments="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100" --jq '.[] | .created_at as $at
   | if '"$by_owner"' then "\($at) owner"
     elif .user.login == "github-actions[bot]" then (.body // "") | split("\n")[]
-      | scan("'"$(marker_line next-step "$NUMBER")"'") | "\($at) round \(.[0][:12])"
+      | scan("'"$(marker_line next-step "$NUMBER")"'") | "\($at) mark \(.[0][:12])"
     else empty end')"
 reviews="$(gh api --paginate "repos/$repo/pulls/$NUMBER/reviews?per_page=100" --jq ".[] | select($by_owner) | \"\(.submitted_at) owner\"")"
 on_lines="$(gh api --paginate "repos/$repo/pulls/$NUMBER/comments?per_page=100" --jq ".[] | select($by_owner) | \"\(.created_at) owner\"")"
-rejected="$(printf '%s\n' "$comments" "$reviews" "$on_lines" | LC_ALL=C sort |
-  awk '$2 == "owner" { list = "" } $2 == "round" { list = list $3 "\n" } END { printf "%s", list }' | sort -u)"
+rejected="$(printf '%s\n' "$comments" "$reviews" "$on_lines" | marks_since_owner)"
 revision="${sha:0:12}"
 counted=true
 if ! grep -qxF -- "$revision" <<<"$rejected"; then

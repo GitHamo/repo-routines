@@ -92,6 +92,18 @@ marker_line() {
 # shellcheck disable=SC2034  # used by the scripts that source this file
 by_owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""'
 
+# Reads lines "TIME owner" and "TIME mark VALUE" in any order. Prints the different values since the owner's
+# last comment, sorted.
+marks_since_owner() {
+  tr -d '\r' | LC_ALL=C sort |
+    awk '$2 == "owner" { list = "" } $2 == "mark" { list = list $3 "\n" } END { printf "%s", list }' | sort -u
+}
+
+# Prints all open issues as one JSON list, without the pull requests that GitHub lists among them. Needs gh.
+open_issues() {
+  gh api --paginate "repos/$(config_get repo)/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))'
+}
+
 # Prints when a routine claimed issue $1 (labels.in_progress), as GitHub writes it. Prints nothing when the
 # issue has no claim, or when someone else set the label last. Needs gh.
 claimed_at() {

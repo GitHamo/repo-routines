@@ -36,10 +36,10 @@ give_up_file=".routines-out/give-up.md"
 
 given_pr="${PR:-}"
 pr=""
-crashed=true
-if [ "${MINUTES:-}" = 0 ]; then crashed=false; fi
+counts_as_crash=true
+if [ "${MINUTES:-}" = 0 ]; then counts_as_crash=false; fi
 release() {
-  if [ "$crashed" = true ]; then
+  if [ "$counts_as_crash" = true ]; then
     bash "$KIT/scripts/release-crashed.sh"
   else
     gh issue edit "$NUMBER" --remove-label "$in_progress" > /dev/null && echo "Released the claim on #$NUMBER"
@@ -59,7 +59,7 @@ finish() {
 trap finish EXIT
 
 if [ -e "$give_up_file" ]; then
-  crashed=false
+  counts_as_crash=false
   if [ -n "$given_pr" ]; then
     kind=pr item="$given_pr"
     revision="$(gh api "repos/$repo/pulls/$item" --jq '.head.sha[:12]')"

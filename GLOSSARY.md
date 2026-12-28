@@ -30,7 +30,7 @@ _Avoid_: Attempt, iteration
 A round after which the tester or the reviewer rejected the pull request, or CI failed because of the change. After three of them a human decides.
 
 **Crash**:
-A run that stops before its work is done, whatever the reason: an error, a lost machine or the Claude usage limit. The next run resumes its pull request, or releases its issue when there is none.
+A run that something stops before its work is done: an error, a lost machine or the Claude usage limit. A run whose time is up did not crash. The next run resumes its pull request, or releases its issue when there is none.
 _Avoid_: Failure, abort
 
 **Time window**:

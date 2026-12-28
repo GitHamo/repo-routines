@@ -192,7 +192,7 @@ item_command() {
       fi
       change "$kind edit" "$details" "(.${list}[] | select(.number == \$c.number)) |=
         (. + (\$c | {title, body} | with_entries(select(.value != null)))
-         | .events += [\$c.add_labels[] | {label: ., author: \"github-actions[bot]\", created_at: (now | todate)}]
+         | .events += [(\$c.add_labels - .labels)[] | {label: ., author: \"github-actions[bot]\", created_at: (now | todate)}]
          | .labels = (.labels - \$c.remove_labels + (\$c.add_labels - .labels)))" ;;
     comment)
       text="$(body)"

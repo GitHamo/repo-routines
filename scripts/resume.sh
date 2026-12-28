@@ -33,7 +33,7 @@ finish() {
   exit 0
 }
 
-gh api --paginate "repos/$repo/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))' > "$work/issues.json"
+open_issues > "$work/issues.json"
 
 claimed=""
 if [ -n "$in_progress" ]; then

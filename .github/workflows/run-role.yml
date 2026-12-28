@@ -1103,10 +1103,11 @@ jobs:
 
   # Not a session: a script, not Claude, decides which pull requests are finished. After the last round
   # that ran: next-3 is skipped only once it is clear that it will not run. Also runs when a
-  # session failed, so that the label does not stay on what is no longer finished.
+  # session failed, so that the label does not stay on what is no longer finished, and when there was nothing
+  # to do, because an earlier run may have crashed just before this job.
   ready-to-merge:
-    needs: [start, resume, deliver, tester, reviewer, ci, next-3]
-    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && (needs.deliver.outputs.pr != '' || needs.resume.outputs.pr != ''))) }}
+    needs: [start, deliver, tester, reviewer, ci, next-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || needs.start.outputs.routine == 'resolve-issue') }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:

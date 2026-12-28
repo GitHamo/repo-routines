@@ -88,7 +88,7 @@ check "no session can push: not with its own token, and it never gets the other 
 check "delivery runs on another machine than the session" '[ "$(jobs deliver ".[\"runs-on\"]")" = ubuntu-latest ]'
 check "the work is handed over also when the session failed or ran out of time" '[ "$(jobs implementer "(.steps[-3].uses | endswith(\"/run-role\")) and (.steps[-4].env.LIMIT < 55) and (.steps[-2:] | all(.if | contains(\"always()\")))")" = true ]'
 check "and delivered or released whatever happened to that job" '[ "$(jobs deliver "(.if | contains(\"always()\")) and .steps[-1].if == \"always()\"")" = true ]'
-for job in tester reviewer ci ready-to-merge; do
+for job in tester reviewer ci; do
   check "$job follows a pull request, also after a failed session" 'jobs "$job" .if | grep -qF "!cancelled()" && jobs "$job" .if | grep -qF "needs.deliver.outputs.pr != "'
 done
 check "the decision waits for both verdicts and CI" '[ "$(jobs ready-to-merge "(.needs | contains([\"tester\", \"reviewer\", \"ci\"])) and true")" = true ]'
