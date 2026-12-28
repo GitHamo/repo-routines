@@ -1,0 +1,83 @@
+# Repo Routines
+
+A software factory for GitHub repositories: it takes work from an idea or finding to a finished pull request. A human answers questions and merges.
+
+## Language
+
+### Work
+
+**Role**:
+Who does the work. One role works in one session with its own permissions.
+_Avoid_: Agent, bot
+
+**Routine**:
+What gets done: one or more roles called in a fixed order.
+_Avoid_: Role, job, task
+
+**Run**:
+One execution of a routine.
+_Avoid_: Job, session
+
+**Session**:
+One role at work inside a run, starting fresh without memory of earlier sessions.
+_Avoid_: Run
+
+**Round**:
+One pass of implementing, testing and reviewing the same pull request inside a run.
+_Avoid_: Attempt, iteration
+
+### Roles
+
+**Auditor**:
+The role that looks for problems in the whole codebase and reports them as issues.
+_Avoid_: Scanner, reviewer-scan
+
+**Triager**:
+The role that sorts new issues and shows whether they are real.
+_Avoid_: tester-issues
+
+**Planner**:
+The role that sizes issues and records what blocks them. A script picks the next one.
+
+**Implementer**:
+The only role that writes code that is kept.
+_Avoid_: Fixer, developer
+
+**Tester**:
+The role that proves whether a pull request resolves its issue.
+_Avoid_: tester-prs, QA
+
+**Reviewer**:
+The role that judges a pull request's diff against its issue and the project's rules.
+_Avoid_: reviewer-prs
+
+**Cleaner**:
+The role that finds and removes stale routine branches.
+
+### Issues
+
+**Ready issue**:
+An issue whose triage is finished, whether a human or the triager finished it.
+_Avoid_: Todo, verified
+
+**Shortlist**:
+Ready issues that a human put ahead of all others, so they and their blockers are picked first.
+_Avoid_: Todo, queue
+
+**Blocker**:
+An open issue that must be closed before another issue can start.
+_Avoid_: Dependency
+
+**Needs decision**:
+The state of an issue or pull request that waits for a human's answer.
+_Avoid_: Ready for human
+
+**Ready for human**:
+The state of an issue whose work a human does. No role touches it.
+_Avoid_: Needs decision
+
+### Outcomes
+
+**Finished pull request**:
+A pull request that is not a draft, has no merge conflicts and green CI, and that the tester and the reviewer both passed on the same latest commit.
+_Avoid_: Done, ready, approved
