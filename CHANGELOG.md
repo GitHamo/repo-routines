@@ -47,7 +47,7 @@ or `.routines/overrides/`.
   request and is kept in comments of a script; a comment by the owner starts it again. After the third rejection
   the pull request stays open with `needs-decision`.
 - A `resolve-issue` run without a given issue first resumes the oldest unfinished pull request of an earlier run,
-  at the tester or at the implementer. A claimed issue without a pull request is released; after two such crashes
+  at the tester or at the implementer; after two resumes without result it gets `needs-decision`. A claimed issue without a pull request is released; after two such crashes
   it gets `needs-decision`. A run stopped by the Claude usage limit is a crash too.
 - New setting `time_window` (`start`, `end`, `timezone`): a run that starts inside it ends by its end. Any
   other run may take 150 minutes. A round starts only with 25 minutes left, and no session gets more time

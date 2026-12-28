@@ -99,6 +99,22 @@ marks_since_owner() {
     awk '$2 == "owner" { list = "" } $2 == "mark" { list = list $3 "\n" } END { printf "%s", list }' | sort -u
 }
 
+# Prints lines for marks_since_owner about pull request $2: each comment, review text or comment on a line by
+# the owner, and each marker of script $1 with the first 12 characters of its revision. Needs gh.
+marks_on_pr() {
+  local repo filter
+  repo="$(config_get repo)"
+  # shellcheck disable=SC2016  # $at belongs to jq
+  filter='.[] | (.submitted_at // .created_at) as $at
+    | if '"$by_owner"' then "\($at) owner"
+      elif .user.login == "github-actions[bot]" then (.body // "") | split("\n")[]
+        | scan("'"$(marker_line "$1" "$2")"'") | "\($at) mark \(.[0][:12])"
+      else empty end'
+  gh api --paginate "repos/$repo/issues/$2/comments?per_page=100" --jq "$filter" || return 1
+  gh api --paginate "repos/$repo/pulls/$2/reviews?per_page=100" --jq "$filter" || return 1
+  gh api --paginate "repos/$repo/pulls/$2/comments?per_page=100" --jq "$filter" || return 1
+}
+
 # Prints all open issues as one JSON list, without the pull requests that GitHub lists among them. Needs gh.
 open_issues() {
   gh api --paginate "repos/$(config_get repo)/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))'

@@ -83,6 +83,8 @@ out (`scripts/resume.sh`), and takes a new issue only when there is nothing. A r
 - The oldest open pull request of such a run goes on where it stopped: at the tester when its latest commit has no
   verdict, at the implementer when it was rejected. Rounds already used still count. Drafts, pull requests that are
   finished or have `needs-decision`, and those whose issue is closed, waits for you or lost `in-progress`, are left alone.
+- Each resume leaves a short comment on the pull request. When two brought no verdict or no new commits, it gets
+  `needs-decision` and the next one gets its turn. A comment by you starts the count again.
 - An issue that was claimed but never got a pull request is released and can be picked again. Each such crash
   leaves a comment on the issue. After two it gets `needs-decision`; a comment by you starts the count again.
   A claim that you made yourself, by setting `in-progress`, stays.

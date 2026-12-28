@@ -12,6 +12,8 @@ resume() {
 }
 resumes() { [ "$status" = 0 ] && [ "$(result pr) $(result issue) $(result step)" = "$1" ]; }
 nothing="  "
+# The only change is the comment that counts this resume.
+only_counted() { [ "$(github_changes | jq -r .change)" = "pr comment" ] && github_changes | grep -qF "routine:resume-$1 item:pr#7 rev:${sha_a:0:12} "; }
 silent() { [ -z "$(github_changes)" ]; }
 says() { grep -qF -- "$1" <<<"$output"; }
 labels_of() { gh issue view "$1" --json labels --jq '[.labels[].name] | join(" ")'; }
@@ -32,18 +34,18 @@ new_world implementer
 echo "== resume: at the right step"
 unfinished .
 resume
-check "no verdict on the latest commit: judge" 'resumes "7 5 judge" && silent'
+check "no verdict on the latest commit: judge" 'resumes "7 5 judge" && only_counted judge'
 unfinished 'mark("tester"; "000000000000"; "2026-01-02T00:00:00Z") | .pull_requests[0].labels = ["test:failed"]'
 resume
-check "also when an older commit was rejected" 'resumes "7 5 judge" && silent'
+check "also when an older commit was rejected" 'resumes "7 5 judge" && only_counted judge'
 unfinished 'judged("tester"; "test:passed")'
 resume
-check "one verdict is missing and nothing rejected it: judge" 'resumes "7 5 judge" && silent'
+check "one verdict is missing and nothing rejected it: judge" 'resumes "7 5 judge" && only_counted judge'
 unfinished 'judged("tester"; "test:failed") | judged("reviewer"; "review:ok")'
 resume
-check "rejected: implement; the round is counted when the crash came before that" 'resumes "7 5 implement" && [ "$(github_changes | jq -r .change)" = "pr comment" ] && github_changes | grep -qF "Round 1 of 3"'
+check "rejected: implement; the round is counted when the crash came before that" 'resumes "7 5 implement" && [ "$(github_changes | grep -c "routine:next-step")" = 1 ] && github_changes | grep -qF "Round 1 of 3"'
 resume
-check "and not counted twice when the next run crashes too" 'resumes "7 5 implement" && silent'
+check "and not counted twice when the next run crashes too" 'resumes "7 5 implement" && only_counted implement'
 unfinished 'judged("tester"; "test:failed")'
 resume
 check "rejected by the tester, the reviewer never came: implement" 'resumes "7 5 implement"'
@@ -58,6 +60,34 @@ check "the second rejection" 'resumes "7 5 implement" && github_changes | grep -
 unfinished 'rejected(2) | judged("tester"; "test:failed") | judged("reviewer"; "review:ok")'
 resume
 check "the third: the owner is asked instead" 'resumes "$nothing" && [ "$(gh pr view 7 --json labels --jq "[.labels[].name] | index(\"needs-decision\") != null")" = true ]'
+
+echo "== resume: a pull request that gets nowhere"
+# In a filter, resumed(STEP; N) adds the markers of N earlier resumes at this commit.
+stuck() { unfinished "def resumed(\$step; \$n): reduce range(\$n) as \$i (.; mark(\"resume-\(\$step)\"; \"${sha_a:0:12}\"; \"2026-01-04T0\(\$i):00:00Z\")); $1"; }
+asks() { resumes "$nothing" && [ "$(github_changes | jq -r .change | paste -sd " ")" = "pr edit pr comment" ] && github_changes | grep -qF needs-decision; }
+stuck 'resumed("judge"; 1)'
+resume
+check "resumed once without a verdict: once more" 'resumes "7 5 judge" && github_changes | grep -qF "2 of 2"'
+resume
+check "resumed twice without a verdict: the owner is asked" asks
+stuck 'judged("tester"; "test:failed") | rejected(1) | mark("next-step"; '"\"${sha_a:0:12}\""'; "2026-01-03T01:00:00Z") | resumed("implement"; 2)'
+resume
+check "resumed twice without new commits: the owner is asked" asks
+stuck 'resumed("judge"; 2) | .issues += [{number: 8, labels: ["in-progress"]}] | .pull_requests += [{number: 9, head: "claude/issue-8", base: "develop"}]'
+resume
+check "and the next pull request gets its turn" 'resumes "9 8 judge"'
+stuck 'resumed("judge"; 2) | judged("tester"; "test:failed") | judged("reviewer"; "review:ok")'
+resume
+check "a verdict since then is progress" 'resumes "7 5 implement"'
+stuck 'mark("resume-judge"; "000000000000"; "2026-01-02T00:00:00Z") | mark("resume-judge"; "000000000000"; "2026-01-02T01:00:00Z")'
+resume
+check "so are new commits" 'resumes "7 5 judge"'
+stuck 'resumed("judge"; 2) | .pull_requests[0].comments += [{body: "Try again", created_at: "2026-01-05T00:00:00Z"}]'
+resume
+check "a comment by the owner starts the count again" 'resumes "7 5 judge" && github_changes | grep -qF "1 of 2"'
+stuck 'resumed("judge"; 2) | .pull_requests[0].comments[0].author = "mallory"'
+resume
+check "a marker someone else wrote does not count" 'resumes "7 5 judge"'
 
 echo "== resume: which pull request"
 unfinished '.issues += [{number: 3, labels: ["in-progress"]}] | .pull_requests += [{number: 6, head: "claude/issue-3-2", base: "develop"}]'

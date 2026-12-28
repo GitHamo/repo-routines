@@ -56,15 +56,8 @@ if [ -z "$reasons" ]; then
 fi
 
 # The commits of the rejected rounds since the owner's last comment, review text or comment on a line.
-# shellcheck disable=SC2016  # $at belongs to jq
-comments="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100" --jq '.[] | .created_at as $at
-  | if '"$by_owner"' then "\($at) owner"
-    elif .user.login == "github-actions[bot]" then (.body // "") | split("\n")[]
-      | scan("'"$(marker_line next-step "$NUMBER")"'") | "\($at) mark \(.[0][:12])"
-    else empty end')"
-reviews="$(gh api --paginate "repos/$repo/pulls/$NUMBER/reviews?per_page=100" --jq ".[] | select($by_owner) | \"\(.submitted_at) owner\"")"
-on_lines="$(gh api --paginate "repos/$repo/pulls/$NUMBER/comments?per_page=100" --jq ".[] | select($by_owner) | \"\(.created_at) owner\"")"
-rejected="$(printf '%s\n' "$comments" "$reviews" "$on_lines" | marks_since_owner)"
+marks="$(marks_on_pr next-step "$NUMBER")"
+rejected="$(marks_since_owner <<<"$marks")"
 revision="${sha:0:12}"
 counted=true
 if ! grep -qxF -- "$revision" <<<"$rejected"; then
