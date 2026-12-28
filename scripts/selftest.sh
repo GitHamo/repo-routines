@@ -3,7 +3,8 @@
 # and checks the results, then runs the kit's scripts against a fake GitHub and a local git
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
-#        fake-github, labels, delivery, vet-prs, ready-to-merge, blocked, pick, template. Default: all.
+#        fake-github, labels, claim, delivery, vet-prs, ci, ready-to-merge, blocked, pick, resolve, template.
+#        Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -17,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels delivery vet-prs ready-to-merge blocked pick template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels claim delivery vet-prs ci ready-to-merge blocked pick resolve template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -84,11 +85,20 @@ for policy in "$KIT"/policies/*.yml; do
     check "it judges before it reads comments" 'grep -qF "Judge before you read what others said" <<<"$prompt" && grep -qF "do not look for markers on them" <<<"$prompt"'
   fi
 
+  if [[ " $(yq -r '.routines.resolve-issue.roles | join(" ")' "$KIT/contracts/routines.yml") " == *" $ROLE "* ]]; then
+    denied="${args#*--disallowedTools}"
+    for never in "git push" "gh pr merge" "gh pr close" "gh issue close" "gh api"; do
+      check "resolve-issue never runs: $never" 'grep -qF "\"Bash($never *)\"" <<<"$denied"'
+    done
+    check "resolve-issue never approves" 'grep -qE "\"Bash\(gh pr review \*( --approve \*)?\)\"" <<<"$denied"'
+  fi
+
   if [ "$ROLE" = implementer ]; then
     check "implementer override included" 'grep -q "Fixture override" <<<"$prompt"'
     check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'
     check "implementer cannot push or open PRs" '! grep -qF "\"Bash(git push origin claude" <<<"$args" && grep -qF -- "--disallowedTools" <<<"$args"'
     check "implementer test command filled" 'grep -qF "Bash(./vendor/bin/phpunit -c phpunit.xml *)" <<<"$args"'
+    check "implementer cannot change labels or comment: scripts do" '! grep -qE "\"Bash\(gh (issue|pr) (edit|comment) " <<<"${args%%--disallowedTools*}"'
     check "unset static command dropped" '! grep -q "(not configured)" <<<"$args" && grep -q "commands.static" "$work/notices"'
   else
     check "no other role's override" '! grep -q "Fixture override" <<<"$prompt"'
@@ -127,16 +137,22 @@ if wanted start; then source "$KIT/tests/start.sh"; fi
 if wanted fake-github; then source "$KIT/tests/fake-github.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/labels.sh
 if wanted labels; then source "$KIT/tests/labels.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/claim.sh
+if wanted claim; then source "$KIT/tests/claim.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/deliver.sh
 if wanted delivery; then source "$KIT/tests/deliver.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/vet-prs.sh
 if wanted vet-prs; then source "$KIT/tests/vet-prs.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/ci.sh
+if wanted ci; then source "$KIT/tests/ci.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/ready-to-merge.sh
 if wanted ready-to-merge; then source "$KIT/tests/ready-to-merge.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/blocked.sh
 if wanted blocked; then source "$KIT/tests/blocked.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/pick.sh
 if wanted pick; then source "$KIT/tests/pick.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/resolve.sh
+if wanted resolve; then source "$KIT/tests/resolve.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/template.sh
 if wanted template; then source "$KIT/tests/template.sh"; fi
 

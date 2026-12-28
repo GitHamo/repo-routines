@@ -13,7 +13,7 @@ routines:
   resolve-issue:
     roles: [planner, implementer, tester, reviewer]
     takes: issue
-    built: false
+    built: true
   revise-pr:
     roles: [implementer, tester, reviewer]
     takes: pull-request

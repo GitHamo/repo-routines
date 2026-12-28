@@ -9,7 +9,7 @@ rename a label that your role does not own. Names below are this repository's ac
 `Backlog` (open issue with none of the state labels below)
 → one type label, `{{labels.duplicate}}` or `{{labels.needs_decision}}` (triager)
 → `{{labels.ready}}` or `{{labels.needs_info}}` (triager)
-→ `{{labels.in_progress}}` (implementer, while its PR is being made)
+→ `{{labels.in_progress}}` (a kit script, while the implementer works on it and while its PR is open)
 → closed by a merged PR (only a human merges).
 
 A human may add `{{labels.ready}}` at any point, also to an issue without a type label. The issue is
@@ -42,10 +42,10 @@ the text that names the blocker, or the script makes the link again.
 | `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate. Only S and M are picked on their own; L first needs a split, or a run for that issue | planner, when there is none; a human | a human |
 | `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
-| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner, implementer; a kit script that asks what blocks an issue | a human |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner; a kit script that asks what blocks an issue, or passes on why the implementer gave it up | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
 | `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
-| `{{labels.in_progress}}` | Claimed by an implementer run; a PR exists or is being made | implementer | implementer, when it gives the issue up (also a stale claim with no branch/PR after 2 days) |
+| `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR |
 | `{{labels.source_auditor}}` | Opened by auditor | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |
 
@@ -58,9 +58,6 @@ the text that names the blocker, or the script makes the link again.
 | `{{labels.review_ok}}` | Diff is correct, safe, in scope and follows project rules | reviewer | reviewer, after new commits |
 | `{{labels.review_changes}}` | Changes requested in a review comment | reviewer | reviewer, after new commits |
 | `{{labels.ready_to_merge}}` | Finished: not a draft, no conflicts, CI green, tester and reviewer passed on the latest commit | a kit script; never a role | a kit script; never a role |
-
-The implementer works on PRs labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, and on
-unanswered human comments, before it starts any new issue.
 
 ## Human-only actions
 

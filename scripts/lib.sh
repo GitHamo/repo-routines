@@ -85,6 +85,26 @@ judged_last() {
   if [ -n "$revision" ] && [[ "$sha" == "$revision"* ]]; then echo true; else echo false; fi
 }
 
+# Prints why CI of commit $2 in repository $1 is not green: "CI did not succeed: NAME", or "CI has not
+# finished: NAME" when nothing failed yet. Prints nothing when it is green or there is no CI. Each call
+# says itself that a failure must not pass as "nothing wrong", also where `set -e` does not apply. Needs gh.
+ci_problem() {
+  local repo="$1" sha="$2" runs suites statuses all line
+  # jq: the state of a check run or suite
+  local state='(if .status != "completed" then "running"
+    elif .conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped" then "green" else "failed" end)'
+  runs="$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" --jq ".check_runs[] | $state + \" \" + .name")" || return 1
+  # A workflow that waits for a runner or for approval has a suite but no check runs yet. Other apps
+  # leave suites behind that never start, so only those of GitHub Actions count.
+  suites="$(gh api --paginate "repos/$repo/commits/$sha/check-suites?per_page=100" \
+    --jq ".check_suites[] | select(.app.slug == \"github-actions\") | $state + \" workflow\"")" || return 1
+  statuses="$(gh api --paginate "repos/$repo/commits/$sha/status?per_page=100" \
+    --jq '.statuses[] | (if .state == "success" then "green" elif .state == "pending" then "running" else "failed" end) + " " + .context')" || return 1
+  all="$runs"$'\n'"$suites"$'\n'"$statuses"
+  if line="$(grep -m 1 "^failed " <<<"$all")"; then echo "CI did not succeed: ${line#* }"
+  elif line="$(grep -m 1 "^running " <<<"$all")"; then echo "CI has not finished: ${line#* }"; fi
+}
+
 # Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.
 # Such a setting would be ignored silently, so say what replaces it.
 refuse_old_names() {

@@ -27,6 +27,9 @@ claude:
     - Bash(git push *)
     - Bash(git commit *)
     - Bash(gh issue close *)
+    - Bash(gh pr merge *)
+    - Bash(gh pr close *)
+    - Bash(gh pr review *)
     - Bash(gh api *)
 
 limits:

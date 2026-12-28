@@ -6,7 +6,7 @@ inputs:
     description: Role name, matching roles/<role>.md and policies/<role>.yml
     required: true
   number:
-    description: Issue or pull request the run was started for (digits only); empty = the role picks its own work
+    description: Issue or pull request the session is for (digits only); empty = the role picks its own work
     required: false
     default: ""
   claude_code_oauth_token:
@@ -163,13 +163,3 @@ runs:
         GH_TOKEN: ${{ inputs.gh_token }}
         DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
       run: bash "$KIT/scripts/merged-branches.sh"
-
-    # The implementer cannot push (the host asks for approval on pushes and nobody is there to give it).
-    # Claude commits; this step pushes a branch under branch_prefix and opens the PR.
-    - name: Deliver the implementer's work
-      if: ${{ !cancelled() && inputs.role == 'implementer' }}
-      shell: bash
-      env:
-        KIT: ${{ github.workspace }}/${{ inputs.kit_path }}
-        GH_TOKEN: ${{ inputs.gh_token }}
-      run: bash "$KIT/scripts/deliver.sh"

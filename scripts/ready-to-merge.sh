@@ -18,23 +18,6 @@ export GH_REPO="$repo"
 # The functions below print why a pull request is not finished, or nothing. They run where `set -e`
 # does not apply, so each GitHub call says itself that a failure must not pass as "nothing wrong".
 
-ci_problem() {
-  local sha="$1" runs suites statuses all line
-  # jq: the state of a check run or suite
-  local state='(if .status != "completed" then "running"
-    elif .conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped" then "green" else "failed" end)'
-  runs="$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" --jq ".check_runs[] | $state + \" \" + .name")" || return 1
-  # A workflow that waits for a runner or for approval has a suite but no check runs yet. Other apps
-  # leave suites behind that never start, so only those of GitHub Actions count.
-  suites="$(gh api --paginate "repos/$repo/commits/$sha/check-suites?per_page=100" \
-    --jq ".check_suites[] | select(.app.slug == \"github-actions\") | $state + \" workflow\"")" || return 1
-  statuses="$(gh api --paginate "repos/$repo/commits/$sha/status?per_page=100" \
-    --jq '.statuses[] | (if .state == "success" then "green" elif .state == "pending" then "running" else "failed" end) + " " + .context')" || return 1
-  all="$runs"$'\n'"$suites"$'\n'"$statuses"
-  if line="$(grep -m 1 "^failed " <<<"$all")"; then echo "CI did not succeed: ${line#* }"
-  elif line="$(grep -m 1 "^running " <<<"$all")"; then echo "CI has not finished: ${line#* }"; fi
-}
-
 conflict_problem() {
   local pr="$1" sha="$2" answer mergeable head
   # GitHub works this out after the first question, so ask again.
@@ -55,7 +38,7 @@ problem() {
     judged="$(judged_last "$role" "$pr" "$sha")" || return 1
     [ "$judged" = true ] || { echo "the last verdict of the $role is not about the latest commit"; return; }
   done
-  found="$(ci_problem "$sha")" || return 1
+  found="$(ci_problem "$repo" "$sha")" || return 1
   [ -n "$found" ] || found="$(conflict_problem "$pr" "$sha")" || return 1
   echo "$found"
 }

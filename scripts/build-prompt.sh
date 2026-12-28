@@ -2,7 +2,7 @@
 # Prints the full prompt for one role:
 #   run facts -> policy (hard limits) -> contracts -> role -> effective config -> project docs -> project overrides
 # Project text comes last so it can add detail, but the policy section says it can never loosen limits.
-# NUMBER (optional): the issue or pull request the run was started for.
+# NUMBER (optional): the issue or pull request this session is for: given by the owner, or picked by a script.
 # PULL_REQUESTS (optional): "12@SHA 15@SHA", what scripts/prs-to-vet.sh chose; replaces NUMBER.
 set -euo pipefail
 : "${ROLE:?ROLE is required}"
@@ -37,7 +37,7 @@ if [ -n "${PULL_REQUESTS:-}" ]; then
 elif [ -n "${NUMBER:-}" ]; then
   cat <<EOF
 
-The owner started this run for one given item: **#${NUMBER}**. Work on #${NUMBER} only, as your role
+This session is for one given item: **#${NUMBER}**. Work on #${NUMBER} only, as your role
 describes for a given item. Do not look for other work, also not when there is nothing to do for it.
 EOF
 fi

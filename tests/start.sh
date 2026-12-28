@@ -14,14 +14,12 @@ echo "== start: routines by name"
 new_world triager
 set_config() { yq -i "$1" "$project/.routines/config.yml"; }
 set_config 'del(.routines_enabled)'
-for name in audit-codebase triage-issues vet-prs prune-branches labels; do
+for name in audit-codebase triage-issues resolve-issue vet-prs prune-branches labels; do
   start "$name"
   check "$name starts" 'starts "$name"'
 done
-for name in resolve-issue revise-pr; do
-  start "$name"
-  check "$name stops, because it is not built yet" 'stops "$name" && grep -qF "not built yet" <<<"$output"'
-done
+start revise-pr
+check "revise-pr stops, because it is not built yet" 'stops revise-pr && grep -qF "not built yet" <<<"$output"'
 
 echo "== start: names of v3"
 while read -r old new; do
@@ -30,6 +28,7 @@ while read -r old new; do
 done <<'NAMES'
 auditor audit-codebase
 triager triage-issues
+fixer resolve-issue
 tester vet-prs
 cleaner prune-branches
 NAMES
@@ -37,7 +36,6 @@ while read -r old new; do
   start "$old"
   check "$old means $new, which is not built yet" 'stops "$new" && grep -qF "not built yet" <<<"$output"'
 done <<'NAMES'
-fixer resolve-issue
 reviewer revise-pr
 NAMES
 start planner
@@ -54,6 +52,8 @@ start triage-issues 12
 check "triage-issues takes an issue" 'starts triage-issues 12'
 start triager 12
 check "a v3 name takes one too" 'starts triage-issues 12'
+start resolve-issue 12
+check "resolve-issue takes an issue" 'starts resolve-issue 12'
 start vet-prs 12
 check "vet-prs takes a pull request" 'starts vet-prs 12'
 for number in 0 -1 '#12' '12 13' abc $'12\nroutine=labels'; do

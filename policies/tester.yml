@@ -55,6 +55,7 @@ claude:
     - Bash(git push *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)
+    - Bash(gh issue close *)
     - Bash(gh pr review *)
     - Bash(gh api *)
 

@@ -20,7 +20,7 @@ You start or schedule a **routine**. It calls one or more roles in a fixed order
 |---|---|---|
 | `audit-codebase` | auditor | |
 | `triage-issues` | triager | one issue |
-| `resolve-issue` (not built yet) | planner, implementer, tester, reviewer | one issue |
+| `resolve-issue` | planner, implementer, tester, reviewer | one issue |
 | `revise-pr` (not built yet) | implementer, tester, reviewer | one pull request |
 | `vet-prs` | tester, reviewer | one pull request |
 | `prune-branches` | cleaner | |
@@ -55,7 +55,25 @@ the same: shortlist, size, bug, number of issues waiting behind it, age. A block
 issue that waits behind it. Only issues that could be picked themselves once
 their blockers are closed count for that. A ready issue on the shortlist always puts its blockers on it too, even
 when it is size L or waits for you. The report names the pick and why other ready issues were left out. An issue
-you give skips the order and the size limit, but not the other conditions. `resolve-issue` will use it.
+you give skips the order and the size limit, but not the other conditions.
+
+`resolve-issue` takes one issue to a pull request, for now in one round:
+
+1. The planner sizes ready issues and names blockers; scripts link those and pick the issue.
+2. A script claims the issue (`in-progress`) and makes a new branch from the base branch. The implementer
+   works there test-first and only commits.
+3. `scripts/deliver.sh` pushes the commits and opens one pull request, never a draft, also when the session
+   failed or ran out of time (45 minutes). When the issue is too big or needs an answer, nothing is pushed: the
+   issue gets the reason and `needs-decision`. Without a pull request the claim is always released.
+4. The tester and the reviewer both judge the pull request, each in a fresh session, also when the
+   first one rejects it.
+5. The run waits up to 30 minutes for CI, then `scripts/ready-to-merge.sh` decides. A rejected pull request stays
+   open with the findings and without `ready-to-merge`.
+
+Delivery and the wait always run on `ubuntu-latest`, also in a project with its own machine: nothing a session
+left behind can then reach the token that pushes, and CI may need that machine meanwhile. In a private repository
+this uses some of your GitHub Actions minutes.
+Without the secret `ROUTINES_GH_TOKEN` the new pull request starts no CI, and then counts as green.
 
 ## Roles
 
@@ -64,7 +82,7 @@ you give skips the order and the size limit, but not the other conditions. `reso
 | `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
 | `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `ready` / `needs-info` | read code, write issues |
 | `planner` | Sizes ready issues that have no size, suggests a split for size L, and records blockers | write issues |
-| `implementer` | One ready issue → one PR, or one PR's feedback | write code (commits only; a kit step pushes prefix branches and opens the PR), issues |
+| `implementer` | One given issue → commits for one PR, or a question for you | read code (a separate kit job pushes the commits and opens the PR), write issues |
 | `tester` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
 | `cleaner` | Lists every branch already merged into the base or a protected branch, with a delete link. Deletes stale `claude/` branches only when `cleaner.delete` is true | write code (branch deletion) |
@@ -207,9 +225,9 @@ GitHub access, change `policies/<role>.yml` and its sessions in `run-role.yml` t
 
 - GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
   60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
-- The implementer never pushes itself: `scripts/deliver.sh` runs after it, pushes the branch it is on (only
-  under `branch_prefix`, never forced) and opens the PR from `.routines-out/pr.md`. That keeps the
-  implementer working where `git push` needs an approval nobody can give.
+- The implementer never pushes itself: its token can only read the code. `scripts/deliver.sh` runs in the next
+  job, pushes its branch (only under `branch_prefix`, never forced) and opens the PR from `.routines-out/pr.md`. No
+  session gets `ROUTINES_GH_TOKEN`. That also keeps the implementer working where `git push` needs an approval nobody can give.
 - Pushes made with the built-in Actions token don't start other workflows, so the implementer's PRs only
   trigger CI when the project sets `ROUTINES_GH_TOKEN`.
 - Tool rules in policies stop Claude's commands; branch rulesets on the project are what truly

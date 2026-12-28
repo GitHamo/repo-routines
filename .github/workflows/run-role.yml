@@ -41,7 +41,7 @@ on:
         description: "From `claude setup-token`. Not needed on a self-hosted runner where claude is signed in."
         required: false
       ROUTINES_GH_TOKEN:
-        description: "Optional fine-grained PAT for this repo. Needed for the implementer so its PRs trigger CI."
+        description: "Optional fine-grained PAT for this repo. Delivery pushes and opens pull requests with it, so that they trigger CI. No session gets it."
         required: false
       PRIVATE_PACKAGES_TOKEN:
         description: "Optional GitHub token used by Composer/npm to install private packages"
@@ -193,10 +193,184 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-blocked.sh"
 
-  # vet-prs. The reviewer also judges when the tester's session failed.
-  tester:
+  # resolve-issue starts here. Its tester and reviewer are the jobs below, shared with vet-prs.
+  planner:
     needs: start
-    if: needs.start.outputs.routine == 'vet-prs'
+    if: needs.start.outputs.routine == 'resolve-issue'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: ./.routines-kit/.github/actions/run-role
+        with:
+          role: planner
+          number: ${{ needs.start.outputs.number }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  # Not a session: scripts pick the issue. The pick reads only GitHub's blocking links, so the blockers
+  # the planner just named must become links first. A failure before this job or in it stops the run: no
+  # pick is better than a wrong one.
+  pick:
+    needs: [start, planner]
+    if: needs.start.outputs.routine == 'resolve-issue'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      issue: ${{ steps.pick.outputs.issue }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Link blockers and mirror them in the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/sync-blocked.sh"
+      - name: Pick the issue
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pick-issue.sh"
+
+  # The implementer cannot push: this job's token only reads the code. Kit scripts claim the issue before
+  # the session and hand over its commits after it. The session stops before the job does, so that there
+  # is always time left for that.
+  implementer:
+    needs: [start, planner, pick]
+    if: needs.start.outputs.routine == 'resolve-issue' && needs.pick.outputs.issue != ''
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    outputs:
+      branch: ${{ steps.claim.outputs.branch }}
+      packed: ${{ steps.pack.outputs.packed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Claim the issue and make its branch
+        id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/claim-issue.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        timeout-minutes: 45
+        with:
+          role: implementer
+          number: ${{ needs.pick.outputs.issue }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Pack the session's work
+        id: pack
+        if: ${{ always() && steps.claim.outputs.branch != '' }}
+        env:
+          BRANCH: ${{ steps.claim.outputs.branch }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pack-work.sh"
+      - name: Hand it over to delivery
+        if: ${{ always() && steps.pack.outputs.packed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: implementer-work
+          path: .routines-out/
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1
+
+  # Not a session: a script pushes the implementer's commits and opens the pull request, or releases the
+  # claim. A job of its own on GitHub's machines, so that nothing the session left behind can reach the
+  # token that pushes. Runs whatever happened to the session, also when the run was cancelled.
+  deliver:
+    needs: [start, pick, implementer]
+    if: ${{ always() && needs.start.outputs.routine == 'resolve-issue' && needs.pick.outputs.issue != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.deliver.outputs.pr }}
+    steps:
+      # Pushes made with the built-in token do not start other workflows, such as CI.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Take over the session's work
+        if: needs.implementer.outputs.packed == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: implementer-work
+          path: .routines-out
+      - name: Deliver the implementer's work
+        id: deliver
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue }}
+          BRANCH: ${{ needs.implementer.outputs.branch }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/deliver.sh"
+
+  # vet-prs, and resolve-issue once there is a pull request, also when the implementer's session failed.
+  # The reviewer also judges when the tester rejected the pull request or its session failed.
+  tester:
+    needs: [start, implementer, deliver]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -218,14 +392,14 @@ jobs:
       - uses: ./.routines-kit/.github/actions/run-role
         with:
           role: tester
-          number: ${{ needs.start.outputs.number }}
+          number: ${{ needs.deliver.outputs.pr || needs.start.outputs.number }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
   reviewer:
-    needs: [start, tester]
-    if: ${{ !cancelled() && needs.start.outputs.routine == 'vet-prs' }}
+    needs: [start, implementer, deliver, tester]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 55
     permissions:
@@ -246,16 +420,48 @@ jobs:
       - uses: ./.routines-kit/.github/actions/run-role
         with:
           role: reviewer
-          number: ${{ needs.start.outputs.number }}
+          number: ${{ needs.deliver.outputs.pr || needs.start.outputs.number }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
+  # Not a session: waits for CI of the pull request, so that the decision below is the final one. Always
+  # on GitHub's machines: a self-hosted machine runs one job at a time, and CI may need that same one.
+  ci:
+    needs: [start, implementer, deliver, tester, reviewer]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver.outputs.pr }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/wait-for-ci.sh"
+
   # Not a session: a script, not Claude, decides which pull requests are finished. Also runs when a
   # session failed, so that the label does not stay on what is no longer finished.
   ready-to-merge:
-    needs: [start, tester, reviewer]
-    if: ${{ !cancelled() && needs.start.outputs.routine == 'vet-prs' }}
+    needs: [start, implementer, deliver, tester, reviewer, ci]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || (needs.start.outputs.routine == 'resolve-issue' && needs.deliver.outputs.pr != '')) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:

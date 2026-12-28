@@ -7,15 +7,15 @@ replacement when a project still uses an old name in `models:`, `labels:`, `limi
 or `.routines/overrides/`.
 
 - You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
-  `triage-issues`, `vet-prs` or `prune-branches`; `resolve-issue` and `revise-pr` are known but not built
-  yet, and stop with an error. The v3 role names still start the matching routine, and `planner`
+  `triage-issues`, `resolve-issue`, `vet-prs` or `prune-branches`; `revise-pr` is known but not built
+  yet, and stops with an error. The v3 role names still start the matching routine, and `planner`
   ends successfully without doing anything.
-- New optional input `number`: `triage-issues` can be started for one given issue, `vet-prs` for one
-  given pull request.
+- New optional input `number`: `triage-issues` and `resolve-issue` can be started for one given issue,
+  `vet-prs` for one given pull request.
 - `roles_enabled` is replaced by `routines_enabled`, a list of routines (default: all). A config that
   still sets the old one stops the run.
 - Every session is its own job, limited to 55 minutes (the triager had 80, the auditor 45, the cleaner 20).
-- `fixer` is now **implementer**, with the same permissions. Markers written under all earlier role
+- `fixer` is now **implementer**, without the permission to push. Markers written under all earlier role
   names still count.
 - `labels.verified` is now `labels.ready`: triage is finished, whether you or the triager finished it.
   Its default name is `ready`; the label sync renames an existing `verified`. A project that uses its
@@ -39,7 +39,14 @@ or `.routines/overrides/`.
   but without a known blocker. The planner no longer touches the label.
 - A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
   rank of the best issue behind it, and a shortlisted issue always lifts its blockers. Issues that block each other in a circle are reported. Used by
-  `resolve-issue` once that is built.
+  `resolve-issue`.
+- `resolve-issue` takes one issue through planner, implementer, tester and reviewer in one run, waits for CI and
+  sets `ready-to-merge` when the pull request is finished. For now it has one round.
+- The implementer gets its issue from a script, which also claims it and makes the branch. It no longer picks,
+  sets labels or works on open pull requests. Delivery also pushes the commits of a session that ended early,
+  and always releases the claim when there is no pull request.
+- The implementer's token can only read the code. Delivery is a job of its own on `ubuntu-latest`.
+- `ROUTINES_GH_TOKEN` is used only to push and to open pull requests; no session gets it any more.
 - The planner sizes only ready issues without a size, and keeps the sizes you set. It still looks for blockers
   of the others.
 - New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
