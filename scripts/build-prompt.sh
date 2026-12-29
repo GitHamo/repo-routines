@@ -39,7 +39,14 @@ EOF
 
 if [ -n "${PULL_REQUESTS:-}" ]; then
   section "Pull requests for this session"
-  for pr in $PULL_REQUESTS; do echo "- #${pr%@*} at commit ${pr#*@}"; done
+  # A session that writes the revision itself can mistype it, and then its verdict does not count.
+  echo "Copy the marker of each one from here, character by character; do not write it yourself."
+  echo
+  for pr in $PULL_REQUESTS; do
+    sha="${pr#*@}"
+    # shellcheck disable=SC2016  # Markdown, nothing to expand
+    printf -- '- #%s at commit %s. Your marker: `<!-- routine:%s item:pr#%s rev:%s -->`\n' "${pr%@*}" "$sha" "$ROLE" "${pr%@*}" "${sha:0:12}"
+  done
 elif [ -n "${NUMBER:-}" ]; then
   cat <<EOF
 

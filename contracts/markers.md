@@ -20,7 +20,7 @@ Before acting on an item, look for your own latest marker on it:
 
 Pull requests listed in your prompt under "Pull requests for this session" are different: a script already
 checked the markers. Handle each one, and do not look for markers on them; that would show you what others
-said before you have a verdict.
+said before you have a verdict. The list has the finished marker for each one: copy it.
 
 auditor must search open **and closed** issues for its `finding:` slug before opening a new
 issue, and must not reopen or duplicate a finding that a human closed. Markers written under its

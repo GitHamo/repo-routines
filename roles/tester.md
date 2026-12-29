@@ -59,7 +59,7 @@ check the issue or PR asks for that this machine can do; do not leave it to a hu
    - A check you could not run: try it first, then name it under "Not verified" with the command and
      its error. "Not run" without an attempt is not acceptable.
    - No tests added for a behaviour change counts as failed: say which test is missing.
-7. After the labels, comment once with the verdict, your marker (`rev:` = the commit you tested) and the
+7. After the labels, comment once with the verdict, your marker (copied from the list at the top of this prompt) and the
    footer. A script reads label and marker together, so the marker always comes last.
 
 ## Never

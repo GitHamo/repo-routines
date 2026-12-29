@@ -54,8 +54,9 @@ for policy in "$KIT"/policies/*.yml; do
   check "prompt names role and repo" 'grep -q "^# Session: $ROLE for example/project" <<<"$prompt"'
   check "without a number the role picks its own work" '! grep -q "given item: " <<<"$prompt"'
   check "prompt names the given number" 'grep -qF "given item: **#12**" <<<"$(NUMBER=12 bash "$KIT/scripts/build-prompt.sh")"'
-  with_prs="$(PULL_REQUESTS="12@abc 15@def" bash "$KIT/scripts/build-prompt.sh")"
-  check "prompt lists the chosen pull requests" 'grep -qxF -- "- #12 at commit abc" <<<"$with_prs" && grep -qxF -- "- #15 at commit def" <<<"$with_prs"'
+  with_prs="$(PULL_REQUESTS="12@0123456789abcdef0123 15@fedcba98765432100123" bash "$KIT/scripts/build-prompt.sh")"
+  check "prompt lists the chosen pull requests" 'grep -qF -- "- #12 at commit 0123456789abcdef0123" <<<"$with_prs" && grep -qF -- "- #15 at commit fedcba98765432100123" <<<"$with_prs"'
+  check "with the marker to copy for each of them" 'grep -qF "<!-- routine:$ROLE item:pr#12 rev:0123456789ab -->" <<<"$with_prs" && grep -qF "<!-- routine:$ROLE item:pr#15 rev:fedcba987654 -->" <<<"$with_prs"'
   check "prompt includes role file" 'grep -qF "$(head -1 "$KIT/roles/$ROLE.md")" <<<"$prompt"'
   check "prompt includes contracts" 'grep -q "## Contract: labels" <<<"$prompt"'
   check "prompt includes project doc" 'grep -q "Controllers stay thin" <<<"$prompt"'

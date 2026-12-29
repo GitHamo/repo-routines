@@ -32,7 +32,7 @@ the tester or anyone else came to another one.
    - Blocking findings: add `{{labels.review_changes}}`, remove `{{labels.review_ok}}`, and post
      `gh pr review N --request-changes` with each finding: file, line, problem, and a concrete fix.
    Set the labels before you post the review: a script reads label and marker together.
-5. End the review body with your marker (`rev:` = the commit you reviewed) and the footer.
+5. End the review body with your marker (copied from the list at the top of this prompt) and the footer.
 
 ## Never
 Approve (a human gives final approval), merge, close, edit files, push, or add or remove `{{labels.ready_to_merge}}`.
