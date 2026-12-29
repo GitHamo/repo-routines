@@ -26,7 +26,9 @@ sed -e 's#__KIT_REPO__#GitHamo/repo-routines#g' -e 's#__KIT_VERSION__#v4#g' \
 
 The checkout of repo-routines must be at `v4`. Do not run `bootstrap/install.sh` for this: it updates the labels at once, while the project still runs v3.
 
-Carry over what you had changed in the old file yourself. If it sets `kit_version`, change that to `v4` too.
+Then compare with the old file (`git diff .github/workflows/routines.yml`) and carry over what you had changed there. Look at `secrets:` above
+all: a project may pass a secret with another name, such as `PRIVATE_PACKAGES_TOKEN: ${{ secrets.PRIVATE_REPOS_TOKEN }}`. Without that
+line the install fails, and every session with it. If it sets `kit_version`, change that to `v4` too.
 
 ## 2. Routines and other settings
 
@@ -88,12 +90,13 @@ labels:
 Rename `.routines/overrides/fixer.md` to `implementer.md`. The other role names are those of v3. Then read every
 override file again, because the work of some roles changed. Remove rules about work that a script does now:
 
-- **implementer**: picking an issue, setting labels, pushing, opening the pull request or assigning it. It only commits, and it cannot
+- **implementer**: picking an issue, skipping blocked ones, setting labels, finding unanswered comments, pushing, opening the pull request or
+  assigning it (no script assigns it either). It only commits, and it cannot
   change labels or comment. It also works on pull requests of humans.
 - **planner**: filling the `todo` queue and setting `blocked`.
 - **tester** and **reviewer**: choosing pull requests and waiting for CI.
 
-Also replace old label names in these files and in the documents under `docs:`.
+Also replace old label names in these files and in the documents under `docs:`. Comments in the config may still name the fixer or v3 labels.
 
 ## 5. Merge, then update the labels on issues
 
@@ -131,7 +134,11 @@ verify an issue again that it verified in v3, so an issue you miss here waits fo
    gh issue edit 12 --remove-label ready-for-human --add-label needs-decision
    ```
 
-Issues with `blocked` need nothing: the next `triage-issues` run turns the blockers named in text into links and corrects the label. Verdicts of v3
+4. **Issues with `blocked` but without the ready label**, when you used `blocked` in its place. In v4 an issue has both: `ready` says that triage is
+   finished, and `blocked` that it waits. Add the ready label where you triaged the issue yourself; otherwise the triager verifies it first.
+
+The label `blocked` itself needs nothing: the next `triage-issues` run turns the blockers named in text into links and corrects the label. When it finds
+no blocker, it asks you one question on the issue. Verdicts of v3
 count, so nothing is tested or reviewed twice, and comments that the fixer had answered are not answered again.
 
 ## 6. Trial with the old schedule
