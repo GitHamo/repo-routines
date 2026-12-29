@@ -72,6 +72,9 @@ prompt="$(cd "$project" && ROLE=auditor bash "$KIT/scripts/build-prompt.sh")"
 listing="$(sed -nE 's/^ *(gh issue list --state all .*)$/\1/p' <<<"$prompt" | head -n 1)"
 check "the command in the role lists them all, also closed ones, with their slug" '[ "$(bash -c "$listing")" = "$(printf "2\tOPEN\tNo marker\t\n1\tCLOSED\tOld finding\tfinding:old-guzzle")" ]'
 
+check "a proposal the owner accepted is recognised by the triager" '
+  grep -qF "To accept this proposal" <<<"$prompt" && (cd "$project" && ROLE=triager bash "$KIT/scripts/build-prompt.sh") | grep -qF "\"To accept this proposal\""'
+
 echo "== audit: its session"
 action="$KIT/.github/actions/run-role/action.yml"
 step() { NAME="$1" yq -r '.runs.steps | to_entries[] | select(.value.id == strenv(NAME)) | .key' "$action"; }

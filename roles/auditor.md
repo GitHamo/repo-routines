@@ -37,7 +37,9 @@ changes code. Where a skill wants a choice, make it yourself. A skill never give
 ## Steps
 1. List what was already reported or rejected, open and closed:
 
+   ```
    gh issue list --state all --limit 1000 --label "{{labels.source_auditor}}" --json number,state,title,body --jq '.[] | [.number, .state, .title, ([(.body // "") | scan("finding:[a-z0-9-]+")] | join(" "))] | @tsv'
+   ```
 
    This role used to be called `reviewer-scan`: run it for the label `source:reviewer` too, and count
    markers `<!-- routine:reviewer-scan ... -->` as yours.
@@ -58,7 +60,7 @@ changes code. Where a skill wants a choice, make it yourself. A skill never give
 - An architecture proposal is different: it waits for the owner. Label it `{{labels.needs_decision}}` and
   `{{labels.source_auditor}}` only, without `{{labels.needs_triage}}`. Its body says what is hard today and where, what would change,
   what that gains and costs, and ends with one short question the owner can answer, and this line:
-  "To accept it, answer here and remove the label `{{labels.needs_decision}}`; to reject it, close the issue."
+  "To accept this proposal, answer here and remove the label `{{labels.needs_decision}}`; to reject it, close the issue."
   Only proposals of the focus `architecture` get this; a bug or a security problem you find in that audit does not.
 - End with the marker `<!-- routine:auditor item:finding:SLUG rev:SHA -->` (SHA = current
   `{{base_branch}}` head, 12 chars) and the footer. SLUG names the place and the problem, in lower-case

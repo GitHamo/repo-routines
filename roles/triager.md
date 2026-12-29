@@ -16,6 +16,14 @@ Change nothing and say why in your report when it is closed, is a pull request, 
 `{{labels.ready}}`, `{{labels.in_progress}}`, `{{labels.needs_decision}}`, `{{labels.ready_for_human}}`,
 `{{labels.duplicate}}` or `{{labels.wontfix}}`.
 
+## An accepted architecture proposal
+
+An issue with `{{labels.source_auditor}}` whose text says "To accept this proposal" waited for the owner with
+`{{labels.needs_decision}}`. Without that label the owner accepted it. Do not ask again whether it is wanted, and do not
+send it back because it is a design change; the owner's comments say what was decided. Sort it as `{{labels.type_chore}}`. To verify it, run a command that shows
+the problem it describes is still there, such as a count of the places that repeat the same knowledge. Use `{{labels.needs_decision}}`
+only for a new question that its text and comments leave open. Its size is for the planner.
+
 ## Part 1: sort new issues
 
 Open issues that are not pull requests and carry none of `{{labels.type_bug}}`,

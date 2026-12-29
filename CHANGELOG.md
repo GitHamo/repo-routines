@@ -69,9 +69,9 @@ or `.routines/overrides/`.
 - New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
 - **auditor**: every audit covers security and dependencies plus one focus that rotates: bugs, code smells and rule
   violations, architecture. The description of the label `labels.source_auditor` remembers the last one, so that
-  label must exist (run `role=labels`). Architecture proposals get `needs-decision` instead of `needs-triage`. The auditor runs on Opus
+  label must exist (run `role=labels`) and must have a name: with `""` the audit stops. Architecture proposals get `needs-decision` instead of `needs-triage`. The auditor runs on Opus
   (was Sonnet; set `models: { auditor: sonnet }` to keep it).
-- The host must install three more skills for the auditor: `codebase-design`, `code-review` and
+- Three more optional skills to install on the host, for the auditor: `codebase-design`, `code-review` and
   `improve-codebase-architecture` (`contracts/skills.yml`). Without them it still works.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
 
