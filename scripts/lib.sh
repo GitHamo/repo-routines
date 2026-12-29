@@ -102,8 +102,10 @@ marker_line() {
 }
 
 # jq: a comment or review with text by the owner. In an organization, any member of it counts as the owner.
+# Not what a routine of v3 wrote with the owner's token (ROUTINES_GH_TOKEN): that has a marker.
 # shellcheck disable=SC2034  # used by the scripts that source this file
-by_owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""'
+by_owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""
+  and ((.body // "") | test("(^|\\n)\\s*<!-- *routine:") | not)'
 
 # jq: why a pull request (as the REST API gives it) is left alone, or "". left_alone holds for every role;
 # no_push also for pushing to its branch. $base is base_branch, $protected the list protected_branches.
@@ -131,14 +133,16 @@ protected_branches() { yq -o=json -I0 '.protected_branches // []' "$(routines_co
 # {key, at, body, path, thread, plain}: comments, reviews with text and comments on a line. scripts/deliver.sh writes
 # the markers that name the key (contracts/markers.md), also for a comment that needs no reply. thread: where an
 # answer to a comment on a line goes. plain: it only says something like "LGTM" or "thanks", so it needs no reply.
-# Comments in a resolved thread are left out. Needs gh.
+# Comments in a resolved thread are left out, and those from before an answer by the fixer of v3, whose marker
+# does not name the comment. Needs gh.
 unanswered_comments() {
   local repo found="" kind path open resolved=""
   repo="$(config_get repo)"
   while read -r kind path; do
     found+="$(gh api --paginate "repos/$repo/$path?per_page=100" --jq '.[] | {key: "'"$kind"'-\(.id)",
       at: (.submitted_at // .created_at), body: (.body // ""), path: (.path // ""), thread: (.in_reply_to_id // .id),
-      owner: ('"$by_owner"'), bot: (.user.login == "github-actions[bot]")}')"$'\n' || return 1
+      owner: ('"$by_owner"'), bot: (.user.login == "github-actions[bot]"),
+      trusted: (.user.login == "github-actions[bot]" or (.author_association | IN("OWNER", "MEMBER")))}')"$'\n' || return 1
   done <<PATHS
 comment issues/$1/comments
 review pulls/$1/reviews
@@ -146,7 +150,8 @@ line pulls/$1/comments
 PATHS
   open="$(jq -cs '[.[] | select(.bot) | .body | split("\n")[]
       | scan("^\\s*<!-- *routine:answer +item:pr#'"$1"' +rev:([a-z]+-[0-9]+) *-->\\s*$")[0]] as $answered
-    | map(select(.owner and (.key | IN($answered[]) | not)) | del(.owner, .bot)
+    | ([.[] | select(.trusted and any(.body | split("\n")[]; test("^\\s*<!-- *routine:fixer +item:pr#'"$1"' +rev:"))) | .at] | max // "") as $v3_answer
+    | map(select(.owner and .at > $v3_answer and (.key | IN($answered[]) | not)) | del(.owner, .bot, .trusted)
         | .plain = (.body | test("^\\s*((lgtm|looks good( to me)?|thanks?( you)?|thx|ok(ay)?|nice( work)?|great( work)?|good( job| work)?|perfect|approved|:\\+1:|:tada:|\\x{1F44D}|\\x{1F389})[\\s.,!]*)+$"; "i")))
     | sort_by(.at)' <<<"$found")" || return 1
   if jq -e 'any(.[]; .key | startswith("line-"))' <<<"$open" > /dev/null; then

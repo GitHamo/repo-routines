@@ -62,6 +62,19 @@ check "an answer to something else does not count" 'takes 7'
 human "$asked | says(\"mallory\"; \"<!-- routine:answer item:pr#7 rev:comment-7003 -->\"; \"2026-01-03T01:00:00Z\")"
 choose
 check "nor one that someone else wrote" 'takes 7'
+# The fixer of v3 answered with the token of the owner when the project had one.
+v3_answer='"Renamed it.\n\n<!-- routine:fixer item:pr#7 rev:aaaaaaaaaaaa -->"'
+for who in owner "$bot"; do
+  human "$asked | says(\"$who\"; $v3_answer; \"2026-01-03T01:00:00Z\")"
+  choose
+  check "not one that v3 answered as $who, nor that answer" 'takes "" && silent'
+done
+human "$asked | says(\"owner\"; $v3_answer; \"2026-01-02T01:00:00Z\")"
+choose
+check "but a comment after the answer of v3" 'takes 7 && commented "1 comment"'
+human "$asked | says(\"mallory\"; $v3_answer; \"2026-01-03T01:00:00Z\")"
+choose
+check "an answer of v3 that someone else wrote does not count" 'takes 7'
 for text in LGTM "Looks good to me!" "Thanks, great work." "👍"; do
   human "says(\"owner\"; \"$text\"; \"2026-01-03T00:00:00Z\")"
   choose

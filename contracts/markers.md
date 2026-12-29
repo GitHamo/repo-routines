@@ -36,6 +36,9 @@ Markers written under a role's earlier names still count as that role's own:
 | `reviewer-prs` | `reviewer` |
 | `fixer` | `implementer` |
 
+A `fixer` marker on a pull request also shows that the owner's comments before it were answered. In a comment under
+the owner's name, a marker shows that a routine wrote it with the owner's token, not the owner.
+
 A `triager` marker shows that an issue was verified only when its comment starts with an `Evidence:`
 line; otherwise the issue was only sorted.
 

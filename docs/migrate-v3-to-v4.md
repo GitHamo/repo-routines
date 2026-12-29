@@ -97,8 +97,15 @@ Also replace old label names in these files and in the documents under `docs:`.
 
 ## 5. Merge, then update the labels on issues
 
-Merge when no routine is running. The merge changes the config on the base branch, which starts the label sync: wait until that run of
-"Routines" is green. (By hand: `gh workflow run routines.yml -f role=labels`.) It creates the new labels and
+Merge when no routine is running. Then start the label sync and wait until that run is green:
+
+```bash
+gh workflow run routines.yml -f role=labels
+```
+
+When the merge changed `.routines/config.yml`, it has already started one; a second one does no harm.
+
+The label sync creates the new labels and
 deletes none. It renames `verified` to `ready` and `needs-human` to `needs-decision`, and issues keep a renamed label; but
 only when the new name does not exist yet and is not mapped to something else.
 
@@ -112,9 +119,11 @@ verify an issue again that it verified in v3, so an issue you miss here waits fo
      while read -r n; do gh issue edit "$n" --add-label ready-for-agent < /dev/null; done
    ```
 
-   Afterwards you can delete the label `verified`.
+   Keep the label `verified` until the trial is over; v3 needs it if you go back.
 2. **Issues with `in-progress`** or, when you do not use it as `ready`, with your old `todo` label: v3 had removed `verified` from them. Add the ready label in the same way, with
-   `--label in-progress`. Leave `in-progress` itself: the next `resolve-issue` run goes on with the pull request, or releases the issue when there is none.
+   `--label in-progress`. Then look at each issue with `in-progress`. With an open
+   pull request, leave the label: the next `resolve-issue` run goes on with it. Without one, remove `in-progress` yourself: v3 may have
+   set it with your token (`ROUTINES_GH_TOKEN`), and v4 never releases a claim that looks like yours.
 3. **Issues with your old `human` label**, when it is now `ready_for_human`: v3 also used it for questions. Look at each one
    (`gh issue list --label ready-for-human`). Where a routine asked something, swap the label, or every role skips the issue from now on:
 
@@ -122,8 +131,8 @@ verify an issue again that it verified in v3, so an issue you miss here waits fo
    gh issue edit 12 --remove-label ready-for-human --add-label needs-decision
    ```
 
-Issues with `blocked` need nothing: the next `triage-issues` run turns the blockers named in text into links and corrects the label. Verdicts and comments
-of v3 count, so nothing is tested or reviewed twice.
+Issues with `blocked` need nothing: the next `triage-issues` run turns the blockers named in text into links and corrects the label. Verdicts of v3
+count, so nothing is tested or reviewed twice, and comments that the fixer had answered are not answered again.
 
 ## 6. Trial with the old schedule
 
@@ -159,8 +168,9 @@ gap between two slots:
 The two weeks were good when pull requests with `ready-to-merge` were really ready, no run stopped with an error you
 had to fix in the config, and `needs-decision` only had questions worth asking. Then move the next project with steps 1 to 5.
 
-**Going back:** revert the pull request. When the label sync had renamed labels, rename them back, for example
-`gh label edit ready --name verified`, before the next v3 run.
+**Going back:** when no routine is running, first rename the labels back that the label sync had renamed, for example
+`gh label edit ready --name verified`. Then revert the pull request. In the other order the label sync of v3 makes a new, empty `verified`
+first, and the rename fails.
 
 ## 7. The new schedule and time windows
 
