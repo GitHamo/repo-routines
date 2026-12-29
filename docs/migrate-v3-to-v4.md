@@ -90,13 +90,16 @@ labels:
 Rename `.routines/overrides/fixer.md` to `implementer.md`. The other role names are those of v3. Then read every
 override file again, because the work of some roles changed. Remove rules about work that a script does now:
 
-- **implementer**: picking an issue, skipping blocked ones, setting labels, finding unanswered comments, pushing, opening the pull request or
-  assigning it (no script assigns it either). It only commits, and it cannot
+- **implementer**: picking an issue, skipping blocked ones, setting labels, finding unanswered comments, pushing and opening the pull request.
+  It only commits, and it cannot
   change labels or comment. It also works on pull requests of humans.
 - **planner**: filling the `todo` queue and setting `blocked`.
 - **tester** and **reviewer**: choosing pull requests and waiting for CI.
 
-Also replace old label names in these files and in the documents under `docs:`. Comments in the config may still name the fixer or v3 labels.
+A rule to assign the pull request to someone has no place in v4: the implementer cannot do it, and no script does.
+
+Also replace old role and label names in the comments of the config and in the documents under `docs:`. Then look at the documents that say how you
+write tickets, such as `docs/agents/issue-tracker.md`: an issue that waits for another one gets `ready` **and** `blocked`.
 
 ## 5. Merge, then update the labels on issues
 
@@ -136,6 +139,9 @@ verify an issue again that it verified in v3, so an issue you miss here waits fo
 
 4. **Issues with `blocked` but without the ready label**, when you used `blocked` in its place. In v4 an issue has both: `ready` says that triage is
    finished, and `blocked` that it waits. Add the ready label where you triaged the issue yourself; otherwise the triager verifies it first.
+
+5. **Issues you put on hold with `blocked`**, without an issue that blocks them: v4 does not look at the label, only at blocking links, so the triager can mark
+   such an issue ready and a run can build it. Give it `needs-decision`, or `ready-for-human`, and leave out the ready label. Then no role touches it.
 
 The label `blocked` itself needs nothing: the next `triage-issues` run turns the blockers named in text into links and corrects the label. When it finds
 no blocker, it asks you one question on the issue. Verdicts of v3
