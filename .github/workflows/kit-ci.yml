@@ -31,3 +31,23 @@ jobs:
 
       - name: Self-test prompts, tool lists and scripts (fake GitHub, no network)
         run: bash scripts/selftest.sh
+
+  # Self-hosted machines may have an older jq than GitHub's: Debian 12 has 1.6, which refuses more.
+  jq-1-6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install jq 1.6
+        run: |
+          mkdir "$RUNNER_TEMP/jq"
+          curl -fsSL -o "$RUNNER_TEMP/jq/jq" https://github.com/jqlang/jq/releases/download/jq-1.6/jq-linux64
+          echo "af986793a515d500ab2d35f8d2aecd656e764504b789b66d7e1a0b727a124c44  $RUNNER_TEMP/jq/jq" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/jq/jq"
+          echo "$RUNNER_TEMP/jq" >> "$GITHUB_PATH"
+
+      - name: Self-test with jq 1.6
+        run: |
+          [ "$(jq --version)" = jq-1.6 ]
+          bash scripts/check-policies.sh
+          bash scripts/selftest.sh

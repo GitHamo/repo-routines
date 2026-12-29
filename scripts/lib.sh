@@ -250,8 +250,8 @@ claimed_at() {
   [ -n "$label" ] || return 0
   issue="$(gh api "repos/$repo/issues/$1")" || return 1
   events="$(gh api --paginate "repos/$repo/issues/$1/events?per_page=100")" || return 1
-  jq -rs --arg label "$label" --argjson issue "$issue" '
-    def is_claim: .name // "" | ascii_downcase == ($label | ascii_downcase);
+  jq -rs --arg claimed "$label" --argjson issue "$issue" '
+    def is_claim: .name // "" | ascii_downcase == ($claimed | ascii_downcase);
     if any($issue.labels[]; is_claim) then
       add // [] | map(select(.event == "labeled" and (.label | is_claim))) | sort_by(.created_at) | last
       | select(.actor.login? == "github-actions[bot]") | .created_at
@@ -270,7 +270,7 @@ prs_of_issues() {
     ($repo | ascii_downcase) as $repo
     | reduce (sort_by(.number))[] as $pr ({};
         reduce ([
-          ($pr.closingIssuesReferences[] | ("/\($repo)/issues/\(.number)" as $end | select(.url | ascii_downcase | endswith($end))) | .number | tostring),
+          ($pr.closingIssuesReferences[] | ("/\($repo)/issues/\(.number)" as $address | select(.url | ascii_downcase | endswith($address))) | .number | tostring),
           ($pr.body // "" | ascii_downcase
             | scan("\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(\\S*?)(?:#|/issues/)(\\d+)\\b")
             | select(.[0] | IN("", $repo, "https://github.com/\($repo)")) | .[1]),

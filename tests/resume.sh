@@ -22,7 +22,7 @@ labels_of() { gh issue view "$1" --json labels --jq '[.labels[].name] | join(" "
 # judged(ROLE; LABEL) adds a verdict on the latest commit, and rejected(N) the markers of N earlier rounds.
 unfinished() {
   yq -o=json . <<YAML | jq "def mark(\$role; \$rev; \$at): .pull_requests[0].comments += [{author: \"$bot\", created_at: \$at, body: \"<!-- routine:\(\$role) item:pr#7 rev:\(\$rev) -->\"}];
-      def judged(\$role; \$label): mark(\$role; \"${sha_a:0:12}\"; \"2026-01-03T00:00:00Z\") | .pull_requests[0].labels += [\$label];
+      def judged(\$role; \$verdict): mark(\$role; \"${sha_a:0:12}\"; \"2026-01-03T00:00:00Z\") | .pull_requests[0].labels += [\$verdict];
       def rejected(\$n): reduce range(\$n) as \$i (.; mark(\"next-step\"; \"00000000000\(\$i)\"; \"2026-01-02T0\(\$i):00:00Z\")); $1" | given_github
 labels: [needs-decision, "test:passed", "test:failed", "review:ok", "review:changes"]
 issues: [{ number: 5, labels: [ready-for-agent, "size:S", in-progress] }]

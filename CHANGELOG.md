@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.0.1
+
+- `resolve-issue` and `audit-codebase` failed on a machine with jq 1.6, such as Debian 12: that version refuses variables named
+  `$end` and `$label`. Kit CI now also runs the self-test with jq 1.6.
+
 ## v4.0.0
 
 Breaking: role and label names changed. A run and the label sync stop with an error that names the

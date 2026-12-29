@@ -16,8 +16,8 @@ label="$(config_get labels.source_auditor)"
 
 labels="$(gh label list --limit 1000 --json name,description)"
 # GitHub allows 100 characters in a description.
-next="$(jq -c --arg label "$label" --argjson focuses "$focuses" --arg default_text "$(yq -r '.source_auditor.description' "$KIT/contracts/labels.yml")" '
-  .[] | select((.name | ascii_downcase) == ($label | ascii_downcase)) | (.description // "") as $text
+next="$(jq -c --arg name "$label" --argjson focuses "$focuses" --arg default_text "$(yq -r '.source_auditor.description' "$KIT/contracts/labels.yml")" '
+  .[] | select((.name | ascii_downcase) == ($name | ascii_downcase)) | (.description // "") as $text
   | ($text | capture("Last focus: (?<focus>[a-z-]+)\\s*$").focus) // "" | . as $last
   | $focuses[(($focuses | index($last)) // -1) + 1] // $focuses[0]
   | ". Last focus: \(.)" as $suffix

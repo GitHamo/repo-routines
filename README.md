@@ -232,7 +232,7 @@ engine. A runner that accepts these jobs must provide:
   folder to `$GITHUB_PATH`), and fails clearly if the version isn't installed. Composer must work
   with whichever PHP is selected.
 - **`use-node <version>`** on `PATH`: selects or checks the Node major version the same way.
-- **`git`, `gh`, `jq` and `yq` (mikefarah v4)**, which the engine scripts and roles use.
+- **`git`, `gh`, `jq` (1.6 or newer) and `yq` (mikefarah v4)**, which the engine scripts and roles use.
 - **Time zone data** (the package `tzdata`), when a project sets a `time_window` with a time zone other than UTC.
 - **Private repositories only.** On a public repo, anyone who can open a pull request could run
   code on the runner.
