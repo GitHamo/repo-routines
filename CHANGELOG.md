@@ -52,7 +52,7 @@ or `.routines/overrides/`.
   fails twice in a row, it opens one ready bug with the output, or reuses the open one, and works on that first.
 - **Routines may now push to branches made by humans** (`docs/adr/0002-routines-push-to-human-branches.md`). `revise-pr` takes the oldest open pull request
   with an unanswered comment by the owner, conflicts, failing CI or a rejected verdict, whoever made its branch, and
-  brings it to finished in up to three rounds. It answers every comment by the owner, and solves conflicts by merging the
+  brings it to finished in up to three rounds. It answers the comments by the owner that need a reply, and solves conflicts by merging the
   base branch in. Drafts, pull requests into other branches, `release/*`, `hotfix/*`, Dependabot, forks and protected
   branches are left alone; delivery refuses them too, never forces, and pushes nothing when someone changed the branch
   meanwhile. To keep it off, leave `revise-pr` out of `routines_enabled`. Routines still delete only branches under `branch_prefix`.

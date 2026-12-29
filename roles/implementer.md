@@ -40,10 +40,12 @@ on its branch, which has the commits of earlier rounds. The steps above still co
 - Only add commits. Never amend or rebase what is already there: the push would fail.
 - Conflicts: run `git fetch origin` and `git merge origin/{{base_branch}}`, solve them so that both sides keep their
   purpose, run the tests and commit the merge. Never rebase, amend, squash or drop a commit. Merge only `origin/{{base_branch}}`.
-- Answer every comment that the section "Findings" lists under "Comments of the owner without an answer". Do what it asks, or do
+- Handle every comment that the section "Findings" lists under "Comments of the owner without an answer". Do what it asks, or do
   not when it is wrong or out of scope. Write one answer per comment to `.routines-out/replies/<name>.md`, for example
   `.routines-out/replies/comment-123.md`; its name is in the heading. Say what changed, or why nothing did, in one to three
-  sentences. Never leave one out, and never claim a change that you did not commit. A script posts the answers after it
+  sentences. When a comment needs no reply, write only `no reply` in its file and nothing is posted: praise or thanks, a
+  note that asks nothing, or something that was settled already, by a later comment or by a commit. Check that in the pull
+  request first; a promise such as "will do" settles nothing. Never leave a file out, and never claim a change that you did not commit. A script posts the answers after it
   pushed your commits, and adds marker and footer. If only the owner can decide, give up with a question instead.
 - Do not write `.routines-out/pr.md`: the pull request keeps its text. Giving up asks the owner on the pull
   request, and the commits and answers of this session are thrown away.

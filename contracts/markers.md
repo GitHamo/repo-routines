@@ -55,7 +55,8 @@ Markers of `resume-judge` and `resume-implement` belong to kit scripts too: each
 resumed the pull request at that commit, for a verdict or for new commits. A run of `revise-pr` counts as the second kind.
 
 A marker of `answer` belongs to a kit script: that comment answers one comment of the owner on a pull request. Its
-revision is not a commit, but the name of the answered comment: `comment-ID`, `review-ID` or `line-ID`.
+revision is not a commit, but the name of the answered comment: `comment-ID`, `review-ID` or `line-ID`. When a comment
+needs no reply, the marker is added to an earlier comment of a kit script instead.
 
 Every comment also ends with the visible footer:
 

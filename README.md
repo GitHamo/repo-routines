@@ -94,8 +94,9 @@ oldest one that needs work, or the one you give: you left a comment without an a
 because of the change, or the tester or the reviewer rejected its latest commit. Then the implementer, the tester and the
 reviewer work on it in the same rounds as in `resolve-issue`.
 
-- Every comment by you gets one answer that says what changed, or why not: comments, reviews with text and comments on a
-  line. As above, "you" is also any member of the organization. The implementer writes the answers, and
+- A comment by you gets one answer that says what changed, or why not: comments, reviews with text and comments on a
+  line. Comments that need no reply get none. One that only says "LGTM", "thanks" or the like, or that is in a resolved thread, starts
+  no work at all; of the others the implementer decides if there is something to answer, such as when a developer settled it already. As above, "you" is also any member of the organization. The implementer writes the answers, and
   `scripts/deliver.sh` posts them after it pushed the commits.
 - Conflicts are solved by merging the base branch in, never by rebasing. When some are left after both passed it, another round follows.
 - Left alone: drafts, pull requests into other branches, from `release/*`, `hotfix/*`, Dependabot, forks or a protected

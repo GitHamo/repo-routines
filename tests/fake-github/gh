@@ -10,6 +10,8 @@
 #     issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 #   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
 #   gh api --method POST repos/R/pulls/N/comments/ID/replies --raw-field body=TEXT
+#   gh api --method PATCH repos/R/issues/comments/ID --raw-field body=TEXT
+#   gh api graphql --raw-field query=...reviewThreads...   only which threads are resolved
 # shellcheck disable=SC2016  # $names in single quotes belong to jq
 set -euo pipefail
 : "${FAKE_GITHUB:?The fake gh was called outside a test world}"
@@ -263,11 +265,27 @@ add_reply() {
   echo '{}'
 }
 
+# Replaces the text of the comment with id $1.
+edit_comment() {
+  local text="${opt[--raw-field]:-}"
+  [[ "$1" =~ ^[0-9]+$ && "$text" == body=?* ]] || unexpected "expected an id and --raw-field body=TEXT"
+  query '(.issues + .pull_requests)[] | .number as $n | .comments | with_ids($n)[] | select(.id == $id)' -e --argjson id "$1" > /dev/null || refuse "gh: Not Found (HTTP 404)"
+  change "comment edit" "$(jq -nc --argjson id "$1" --arg b "${text#body=}" '{id: $id, body: $b}')" \
+    '(.issues[], .pull_requests[]) |= (.number as $n | .comments |= (to_entries | map(if $n * 1000 + 1 + .key == $c.id then .value + {body: $c.body} else .value end)))'
+  echo '{}'
+}
+
 api_command() {
   local path params="" pair filter number per_page=30 state_param=open labels=""
   parse "--jq --method --field --raw-field" "--paginate" "$@"
   [ "${#args[@]}" = 1 ] || unexpected "expected one path"
   path="${args[0]#/}"
+  if [ "$path" = graphql ]; then
+    [[ "${opt[--raw-field]:-}" =~ ^query=.*pullRequest\(number:\ ([0-9]+)\).*reviewThreads ]] || unexpected "only reviewThreads of a pull request is known to the fake"
+    query '.pull_requests[] | select(.number == $n) | {data: {repository: {pullRequest: {reviewThreads: {nodes: [.review_comments // [] | with_ids($n)[]
+      | select(.in_reply_to_id == null) | {isResolved: (.resolved // false), comments: {nodes: [{databaseId: .id}]}}]}}}}}' -c --argjson n "${BASH_REMATCH[1]}" | print .
+    return
+  fi
   if [[ "$path" == *\?* ]]; then params="${path#*\?}"; path="${path%%\?*}"; fi
   [[ "$path" == "repos/$repo/"* ]] || unexpected "only repos/$repo is known to the fake"
   path="${path#"repos/$repo/"}"
@@ -284,6 +302,7 @@ api_command() {
   case "${opt[--method]:-GET} $path" in
     "GET "*) [ -z "${opt[--field]+set}${opt[--raw-field]+set}" ] || unexpected "a field without --method makes it a POST" ;;
     "POST issues/$number/dependencies/blocked_by") add_blocker "$number"; return ;;
+    "PATCH issues/comments/"*) edit_comment "${path##*/}"; return ;;
     "POST pulls/$number/comments/"*"/replies") path="${path%/replies}"; add_reply "$number" "${path##*/}"; return ;;
     *) unexpected "not known to the fake" ;;
   esac

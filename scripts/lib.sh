@@ -128,11 +128,12 @@ pr_rules='
 protected_branches() { yq -o=json -I0 '.protected_branches // []' "$(routines_config)" | tr -d '\r'; }
 
 # Prints the comments of the owner on pull request $1 that have no answer yet, oldest first, as a JSON list of
-# {key, at, body, path, thread}: comments, reviews with text and comments on a line. scripts/deliver.sh writes the
-# answers, each with a marker that names the key (contracts/markers.md). thread: where an answer to a comment on
-# a line goes. Needs gh.
+# {key, at, body, path, thread, plain}: comments, reviews with text and comments on a line. scripts/deliver.sh writes
+# the markers that name the key (contracts/markers.md), also for a comment that needs no reply. thread: where an
+# answer to a comment on a line goes. plain: it only says something like "LGTM" or "thanks", so it needs no reply.
+# Comments in a resolved thread are left out. Needs gh.
 unanswered_comments() {
-  local repo found="" kind path
+  local repo found="" kind path open resolved=""
   repo="$(config_get repo)"
   while read -r kind path; do
     found+="$(gh api --paginate "repos/$repo/$path?per_page=100" --jq '.[] | {key: "'"$kind"'-\(.id)",
@@ -143,9 +144,21 @@ comment issues/$1/comments
 review pulls/$1/reviews
 line pulls/$1/comments
 PATHS
-  jq -cs '[.[] | select(.bot) | .body | split("\n")[]
+  open="$(jq -cs '[.[] | select(.bot) | .body | split("\n")[]
       | scan("^\\s*<!-- *routine:answer +item:pr#'"$1"' +rev:([a-z]+-[0-9]+) *-->\\s*$")[0]] as $answered
-    | map(select(.owner and (.key | IN($answered[]) | not)) | del(.owner, .bot)) | sort_by(.at)' <<<"$found"
+    | map(select(.owner and (.key | IN($answered[]) | not)) | del(.owner, .bot)
+        | .plain = (.body | test("^\\s*((lgtm|looks good( to me)?|thanks?( you)?|thx|ok(ay)?|nice( work)?|great( work)?|good( job| work)?|perfect|approved|:\\+1:|:tada:|\\x{1F44D}|\\x{1F389})[\\s.,!]*)+$"; "i")))
+    | sort_by(.at)' <<<"$found")" || return 1
+  if jq -e 'any(.[]; .key | startswith("line-"))' <<<"$open" > /dev/null; then
+    # Only GraphQL knows which threads are resolved.
+    # shellcheck disable=SC2016  # $endCursor belongs to GraphQL
+    resolved="$(gh api graphql --paginate --raw-field query='query($endCursor: String) { repository(owner: "'"${repo%/*}"'", name: "'"${repo#*/}"'") {
+      pullRequest(number: '"$1"') { reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor }
+        nodes { isResolved comments(first: 1) { nodes { databaseId } } } } } } }' \
+      --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved) | .comments.nodes[].databaseId')" || return 1
+  fi
+  jq -c --arg resolved "$resolved" '($resolved | [scan("[0-9]+") | tonumber]) as $ids
+    | map(select((.key | startswith("line-") | not) or (.thread | IN($ids[]) | not)))' <<<"$open"
 }
 
 # Prints how often runs resumed pull request $2 at step $1 (judge or implement) and at commit $3, since the

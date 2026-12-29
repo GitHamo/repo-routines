@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The start of a revise-pr run: finds the oldest open pull request that needs work, whoever made its branch.
 # It needs work when the tester or the reviewer rejected its latest commit, when CI failed because of the change
-# (scripts/next-step.sh decides both, and counts the round), when a comment by the owner has no answer, or when
+# (scripts/next-step.sh decides both, and counts the round), when a comment by the owner has no answer (not one that
+# only says "LGTM" or the like, nor one in a resolved thread), or when
 # it has conflicts with the base branch.
 # Left alone: drafts, pull requests into other branches, from release/*, hotfix/*, Dependabot, a fork or a
 # protected branch (pr_rules in scripts/lib.sh; scripts/deliver.sh refuses the same), and those with
@@ -61,6 +62,7 @@ while IFS=$'\t' read -r pr sha asked reason; do
   [ -n "$pr" ] || continue
   if [ -n "$reason" ]; then add "#$pr is left alone: $reason."; continue; fi
   open="$(unanswered_comments "$pr")"
+  since=""
   if [ "$asked" = true ]; then
     since="$(asked_at "$pr")"
     if [ -z "$since" ] || [ "$(jq --arg since "$since" 'any(.[]; .at > $since)' <<<"$open")" != true ]; then
@@ -68,6 +70,9 @@ while IFS=$'\t' read -r pr sha asked reason; do
       continue
     fi
   fi
+
+  # A plain "ok" needs no work, unless it answers the question.
+  open="$(jq -c --arg since "$since" 'map(select((.plain | not) or ($since != "" and .at > $since)))' <<<"$open")"
 
   why=""
   : > "$work/out"

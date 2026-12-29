@@ -11,7 +11,8 @@
 # With PR, a further round on that pull request, or a run of revise-pr: new commits are only pushed to its branch,
 # giving up asks on the pull request instead of the issue, and the claim stays, because there is a pull request.
 # NUMBER is not needed then. Each .routines-out/replies/KEY.md is posted as the answer to the owner's comment KEY
-# (unanswered_comments in scripts/lib.sh), but only after the push, so that no answer names a change that is not there.
+# (unanswered_comments in scripts/lib.sh). When its text is only "no reply", nothing is posted: a marker in a comment
+# that a kit script already wrote there keeps the comment from coming back. Both happen only after the push, so that no answer names a change that is not there.
 # Pushes only BRANCH and never forces. Without PR it must be under branch_prefix. With PR it must be the branch of
 # that pull request, which must be open, no draft, into the base branch, without labels.needs_decision (the script
 # that took it removed an answered one), and not from release/*, hotfix/*, Dependabot or a fork; its latest commit must still be TIP, where the session started: when someone pushed or
@@ -138,16 +139,32 @@ if [ -e "$bundle" ]; then
   pr="$given_pr"
 fi
 
+# mark_silently MARKERS: adds them to the newest comment that says why a run works on the pull request. Nobody is notified.
+mark_silently() {
+  local found id
+  found="$(gh api --paginate "repos/$repo/issues/$given_pr/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]") | {id, body}' |
+    jq -cs 'map(select(.body | test("<!-- routine:(resume-implement|next-step) item:pr#'"$given_pr"' "))) | last // empty')"
+  id="$(jq -r .id <<<"$found" | tr -d '\r')"
+  if [ -z "$id" ]; then echo "::warning::No comment of a kit script on #$given_pr can keep the markers."; return; fi
+  gh api --method PATCH "repos/$repo/issues/comments/$id" --raw-field "body=$(jq -r .body <<<"$found" | tr -d '\r')$1" > /dev/null
+}
+
 # answer_comments: posts the session's answers to the owner's comments on the pull request, and counts them in answered.
 answered=0
 answer_comments() {
-  local open key kind thread file text quote
+  local open key kind thread plain file text quote silent=""
   open="$(unanswered_comments "$given_pr")"
-  while IFS=$'\t' read -r key thread; do
+  while IFS=$'\t' read -r key thread plain; do
     [ -n "$key" ] || continue
     file="$replies/$key.md"
     if [ ! -s "$file" ]; then
+      [ "$plain" = false ] || continue
       echo "::warning::The session left no answer to the owner's $key on #$given_pr. It stays open for the next session."
+      continue
+    fi
+    if grep -qixE '[[:space:]]*no reply[.[:space:]]*' <<<"$(cat "$file")" && [ "$(grep -c '[^[:space:]]' "$file")" = 1 ]; then
+      silent+=$'\n'"<!-- routine:answer item:pr#$given_pr rev:$key -->"
+      answered=$((answered + 1))
       continue
     fi
     # Only kit scripts write markers: a hidden comment in the text becomes visible.
@@ -167,8 +184,9 @@ _Automated by the $repo **implementer** routine_"
 $text"
     fi
     answered=$((answered + 1))
-  done < <(jq -r '.[] | [.key, .thread] | @tsv' <<<"$open" | tr -d '\r')
-  echo "Answered $answered comment(s) of the owner on #$given_pr"
+  done < <(jq -r '.[] | [.key, .thread, .plain] | @tsv' <<<"$open" | tr -d '\r')
+  [ -z "$silent" ] || mark_silently "$silent"
+  echo "Handled $answered comment(s) of the owner on #$given_pr"
 }
 if [ -n "$given_pr" ]; then
   answer_comments

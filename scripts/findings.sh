@@ -37,6 +37,6 @@ open="$(unanswered_comments "$NUMBER" | jq -r '.[]
 if [ -n "$open" ]; then
   found=true
   # shellcheck disable=SC2016  # the backquotes are Markdown
-  printf '### Comments of the owner without an answer\n\nEach needs an answer in `.routines-out/replies/<name>.md`; the name is in its heading.\n\n%s\n' "$open"
+  printf '### Comments of the owner without an answer\n\nEach needs a file `.routines-out/replies/<name>.md` with your answer, or with only `no reply` when it needs none; the name is in its heading.\n\n%s\n' "$open"
 fi
 [ "$found" = true ] || { echo "::error::#$NUMBER has no findings about its latest commit, and no comment of the owner without an answer." >&2; exit 1; }

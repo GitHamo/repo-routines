@@ -119,6 +119,16 @@ deliver
 check "answers without commits are posted; without a verdict yet it is judged" '[ "$status" = 0 ] && [ -z "$(pushed_branches)" ] && [ "$(answers comment-7001)" = 1 ] && [ "$(result pr)" = 7 ]'
 check "a comment without an answer is named and stays open" 'has "::warning::The session left no answer to the owner'"'"'s review-7001" "$output" && [ "$(answers review-7001)" = 0 ]'
 revising
+gh pr comment 7 --body "This run works on it.
+
+<!-- routine:resume-implement item:pr#7 rev:${tip:0:12} -->" > /dev/null
+reply comment-7001 "no reply"
+reply review-7001 "No reply." "But a second line is an answer."
+deliver
+check "a comment that needs no reply gets none; an earlier comment remembers it" '[ "$status" = 0 ] && [ "$(github_changes | jq -r .change | sort | paste -sd ,)" = "comment edit,pr comment" ] && [ "$(answers comment-7001)" = 1 ] && has "This run works on it." "$(pr_comments)" && has "a second line" "$(pr_comments)"'
+NUMBER=7 run_kit findings.sh
+check "and does not come back" '[ "$status" = 0 ] && ! has "comment-7001 (" "$output" && has "line-7001 (" "$output"'
+revising
 gh pr comment 7 --body "<!-- routine:tester item:pr#7 rev:$tip -->" > /dev/null
 gh pr comment 7 --body "<!-- routine:reviewer item:pr#7 rev:$tip -->" > /dev/null
 reply comment-7001 "The old table has no currency."

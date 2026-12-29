@@ -62,6 +62,17 @@ check "an answer to something else does not count" 'takes 7'
 human "$asked | says(\"mallory\"; \"<!-- routine:answer item:pr#7 rev:comment-7003 -->\"; \"2026-01-03T01:00:00Z\")"
 choose
 check "nor one that someone else wrote" 'takes 7'
+for text in LGTM "Looks good to me!" "Thanks, great work." "👍"; do
+  human "says(\"owner\"; \"$text\"; \"2026-01-03T00:00:00Z\")"
+  choose
+  check "not '$text', which needs no reply" 'takes "" && silent'
+done
+human 'says("owner"; "LGTM, but rename the total"; "2026-01-03T00:00:00Z")'
+choose
+check "but praise with a request" 'takes 7'
+human '.pull_requests[0].review_comments = [{author: "owner", body: "Not here", path: "a.php", resolved: true}, {author: "owner", body: "Really", path: "a.php", in_reply_to_id: 7001}]'
+choose
+check "not a resolved thread" 'takes "" && silent'
 human 'says("mallory"; "Do this"; "2026-01-03T00:00:00Z")'
 choose
 check "not someone else's comment" 'takes "" && silent'
@@ -128,6 +139,9 @@ waiting='.pull_requests[0].labels += ["needs-decision"] | .pull_requests[0].labe
 human "$waiting | $asked"
 choose
 check "an answer by the owner since the question: it goes on, and the label is removed" 'takes 7 && [ "$(labels_of 7)" = "test:passed review:ok" ]'
+human "$waiting | says(\"owner\"; \"ok\"; \"2026-01-03T00:00:00Z\")"
+choose
+check "a plain ok is an answer too" 'takes 7 && [ "$(labels_of 7)" = "test:passed review:ok" ]'
 human "$waiting | .pull_requests[0].mergeable = false | says(\"mallory\"; \"Yes\"; \"2026-01-03T00:00:00Z\")"
 choose
 check "someone else's answer changes nothing" 'takes "" && silent'
