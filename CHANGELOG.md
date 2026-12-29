@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.0.2
+
+- A session that did not do its work no longer ends green: a run fails when Claude did not start, or when the tester or the
+  reviewer left no valid verdict on a pull request it got.
+- Public repositories may use a self-hosted runner, once they are closed to strangers (README, "Public repositories"). A run
+  of a public repository stops before any session when someone from outside wrote there.
+
 ## v4.0.1
 
 - `resolve-issue` and `audit-codebase` failed on a machine with jq 1.6, such as Debian 12: that version refuses variables named

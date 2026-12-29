@@ -8,7 +8,7 @@
 #   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
 #   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments, issues/N/events (labels only),
 #     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews, pulls/N/comments,
-#     issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
+#     issues/comments, pulls/comments, issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 #   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
 #   gh api --method POST repos/R/pulls/N/comments/ID/replies --raw-field body=TEXT
 #   gh api --method PATCH repos/R/issues/comments/ID --raw-field body=TEXT
@@ -71,7 +71,8 @@ shapes='
     isCrossRepository: .fork, mergeable: (if .mergeable then "MERGEABLE" else "CONFLICTING" end)};
   # An id is not the number, so a call that mixes them up fails.
   def id: 7000000 + .number;
-  def rest_shared: {id: id, number, title, body, state, created_at, updated_at: .created_at, user: {login: .author}, labels: (.labels | map({name: .}))};
+  def rest_shared: {id: id, number, title, body, state, created_at, updated_at: .created_at, user: {login: .author},
+    author_association: (.association // (if .author == "owner" then "OWNER" else "NONE" end)), labels: (.labels | map({name: .}))};
   # $issues: all issues. Only open blockers count in blocked_by, all of them in total_blocked_by.
   def rest_issue($issues): (.blocked_by | map(. as $n | $issues[] | select(.number == $n))) as $blockers
     | rest_shared + {html_url: url("issues"), comments: (.comments | length), issue_dependencies_summary: {
@@ -307,15 +308,18 @@ api_command() {
     "POST pulls/$number/comments/"*"/replies") path="${path%/replies}"; add_reply "$number" "${path##*/}"; return ;;
     *) unexpected "not known to the fake" ;;
   esac
+  local comment_on='{id, body, created_at, html_url: "https://github.com/\($repo)/issues/\($i)#issuecomment-\(.id)", user: {login: .author}, author_association: .association}'
   local one='select(.number == $n)' page='.[:$per_page]'
   if [ "${opt[--paginate]:-}" = true ]; then page=.; fi
   case "$path" in
     issues) filter=".issues as \$issues | .issues + .pull_requests | map(select(in_state(\$s) and ((\$l | split(\",\")) - .labels == []))) | newest_first | $page | map(rest_any(\$issues))" ;;
     pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr | del(.mergeable))" ;;
+    issues/comments) filter=".issues + .pull_requests | map(.number as \$i | .comments | with_ids(\$i)[] | $comment_on) | $page" ;;
+    pulls/comments) filter=".pull_requests | map(.number as \$i | .review_comments // [] | with_ids(\$i)[] | $comment_on) | $page" ;;
     "issues/$number") filter=".issues as \$issues | (.issues + .pull_requests)[] | $one | rest_any(\$issues)" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
     "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | with_ids(\$n) | $page | map({id, body, created_at, user: {login: .author}, author_association: .association})" ;;
-    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | with_ids(\$n) | $page | map({id, body, submitted_at, user: {login: .author}, author_association: .association})" ;;
+    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | with_ids(\$n) | $page | map({id, body, submitted_at, html_url: \"https://github.com/\(\$repo)/pull/\(\$n)#pullrequestreview-\(.id)\", user: {login: .author}, author_association: .association})" ;;
     "pulls/$number/comments") filter=".pull_requests[] | $one | .review_comments // [] | with_ids(\$n) | $page | map({id, path, in_reply_to_id, body, created_at, user: {login: .author}, author_association: .association})" ;;
     "issues/$number/events") filter="(.issues + .pull_requests)[] | $one | .events // [] | $page | map({event: \"labeled\", created_at, actor: {login: .author}, label: {name: .label}})" ;;
     "issues/$number/dependencies/blocked_by")

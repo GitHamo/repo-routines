@@ -234,8 +234,7 @@ engine. A runner that accepts these jobs must provide:
 - **`use-node <version>`** on `PATH`: selects or checks the Node major version the same way.
 - **`git`, `gh`, `jq` (1.6 or newer) and `yq` (mikefarah v4)**, which the engine scripts and roles use.
 - **Time zone data** (the package `tzdata`), when a project sets a `time_window` with a time zone other than UTC.
-- **Private repositories only.** On a public repo, anyone who can open a pull request could run
-  code on the runner.
+- **Private repositories**, or public ones that meet every point of [Public repositories](#public-repositories).
 - **Optionally, a signed-in `claude` command.** If the project sets no `CLAUDE_CODE_OAUTH_TOKEN`
   secret, the engine runs `claude -p` on the runner with that machine's own Claude login instead
   of `claude-code-action`. The machine's managed Claude Code settings then also apply to routines.
@@ -247,6 +246,25 @@ engine. A runner that accepts these jobs must provide:
 On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls `use-php` and
 `use-node` instead. Everything else, roles, policies and permissions, is identical.
 `agent-host` (its `actions-runner` service) is one implementation of this contract.
+
+### Public repositories
+
+On a public repository strangers can open pull requests, whose workflows could run code on a self-hosted runner, and write
+issues and comments, which sessions read. So close it to them first, in its settings on GitHub:
+
+1. **Pull requests** (Settings > General > Features): only collaborators may open them.
+2. **Fork pull requests** (Settings > Actions > General): require approval for all external contributors. Never approve a run
+   you did not read.
+3. **Issues and comments** (Settings > Moderation options > Interaction limits): collaborators only. GitHub ends this limit
+   after six months at most, so renew it.
+4. **The runner itself** must refuse every job that the owner did not start from the default branch, for example in its
+   job-started hook. This is the point that holds when a setting above changes.
+
+The kit checks what it can: a run of a public repository stops before any session when someone from outside wrote an issue, a pull
+request, a comment or a review there (`scripts/check-outsiders.sh`). Text that arrives while a run is busy is not noticed, so
+the settings still matter.
+
+Everyone can read the run logs of a public repository, with all that a session prints.
 
 ## Add routines to a project
 

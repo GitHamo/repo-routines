@@ -58,6 +58,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      issues: read
+      pull-requests: read
     outputs:
       routine: ${{ steps.start.outputs.routine }}
       number: ${{ steps.start.outputs.number }}
@@ -77,6 +79,14 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      # Before the choice of the routine: when this fails, no other job has a routine to run.
+      - name: Stop when outsiders wrote in a public repository
+        id: outsiders
+        if: github.event.repository.private != true && inputs.role != 'labels'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/check-outsiders.sh"
       - name: Decide which routine runs
         id: start
         env:

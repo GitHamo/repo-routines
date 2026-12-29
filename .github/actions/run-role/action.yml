@@ -125,6 +125,7 @@ runs:
         echo "Claude args: $args"
 
     - name: Run Claude Code
+      id: claude_action
       if: steps.cfg.outputs.run_claude == 'true' && format('{0}', steps.prs.outputs.count) != '0' && inputs.claude_code_oauth_token != ''
       uses: anthropics/claude-code-action@v1
       env:
@@ -137,6 +138,7 @@ runs:
         display_report: ${{ steps.cfg.outputs.display_report }}
 
     - name: Run Claude Code with this runner's own login
+      id: claude_own
       if: steps.cfg.outputs.run_claude == 'true' && format('{0}', steps.prs.outputs.count) != '0' && inputs.claude_code_oauth_token == ''
       shell: bash
       env:
@@ -169,3 +171,16 @@ runs:
         GH_TOKEN: ${{ inputs.gh_token }}
         DISPLAY_REPORT: ${{ steps.cfg.outputs.display_report }}
       run: bash "$KIT/scripts/merged-branches.sh"
+
+    # No condition here: a wrong one is how sessions without Claude once ended green.
+    - name: Check that the session did its work
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/.routines-kit
+        ROLE: ${{ inputs.role }}
+        GH_TOKEN: ${{ inputs.gh_token }}
+        RUN_CLAUDE: ${{ steps.cfg.outputs.run_claude }}
+        PRS: ${{ steps.prs.outputs.prs }}
+        ACTION: ${{ steps.claude_action.outcome }}
+        OWN_LOGIN: ${{ steps.claude_own.outcome }}
+      run: bash "$KIT/scripts/check-session.sh"
