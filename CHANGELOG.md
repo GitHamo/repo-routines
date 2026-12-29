@@ -70,6 +70,7 @@ or `.routines/overrides/`. `docs/migrate-v3-to-v4.md` lists every step to move a
 - The planner sizes only ready issues without a size, and keeps the sizes you set. It still looks for blockers
   of the others.
 - New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
+- The triager leaves planning maps and parents with open sub-issues alone: their sub-issues are the work.
 - **auditor**: every audit covers security and dependencies plus one focus that rotates: bugs, code smells and rule
   violations, architecture. The description of the label `labels.source_auditor` remembers the last one, so that
   label must exist (run `role=labels`) and must have a name: with `""` the audit stops. Architecture proposals get `needs-decision` instead of `needs-triage`. The auditor runs on Opus

@@ -22,6 +22,9 @@ human accepts it and removes the label, it is in the backlog and the triager tak
 Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
 or work on it, whatever other labels it has. A pull request made for it is handled like any other.
 
+The triager also skips an issue that only groups others: a parent with open sub-issues, or one with
+`{{labels.planning_map}}`. Its sub-issues are the work.
+
 A script picks the next issue, never a role. It can be picked when it has `{{labels.ready}}` and size S or M, and
 no open blocker, open pull request, open sub-issues, `{{labels.planning_map}}`, `{{labels.needs_decision}}`,
 `{{labels.ready_for_human}}`, `{{labels.in_progress}}`, `{{labels.duplicate}}` or `{{labels.wontfix}}`. Order:

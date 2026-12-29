@@ -4,7 +4,7 @@
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
 #        fake-github, labels, time, claim, delivery, vet-prs, ci, rounds, further-rounds,
-#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, audit, template, install. Default: all.
+#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, audit, triage, template, install. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -18,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve audit template install " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve audit triage template install " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -185,6 +185,8 @@ if wanted revise; then source "$KIT/tests/revise.sh"; fi
 if wanted resolve; then source "$KIT/tests/resolve.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/audit.sh
 if wanted audit; then source "$KIT/tests/audit.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/triage.sh
+if wanted triage; then source "$KIT/tests/triage.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/template.sh
 if wanted template; then source "$KIT/tests/template.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/install.sh

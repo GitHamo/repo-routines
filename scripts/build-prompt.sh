@@ -7,6 +7,7 @@
 # issue, without it a run of revise-pr. FINDINGS_FILE then has what scripts/findings.sh found.
 # MINUTES (optional): how long the session may take.
 # FOCUS (optional): what this audit goes deep on, chosen by scripts/audit-focus.sh.
+# GROUPING_ISSUES (optional): "3 5", what scripts/grouping-issues.sh found for the triager.
 # PULL_REQUESTS (optional): "12@SHA 15@SHA", what scripts/prs-to-vet.sh chose; replaces NUMBER.
 set -euo pipefail
 : "${ROLE:?ROLE is required}"
@@ -53,6 +54,13 @@ elif [ -n "${NUMBER:-}" ]; then
 This session is for one given item: **#${NUMBER}**. Work on #${NUMBER} only, as your role
 describes for a given item. Do not look for other work, also not when there is nothing to do for it.
 EOF
+fi
+
+if [ -n "${GROUPING_ISSUES:-}" ]; then
+  section "Issues to leave alone"
+  echo "Parents with open sub-issues, and planning maps. Leave them alone, as your role says:"
+  echo
+  echo "#${GROUPING_ISSUES// / #}"
 fi
 
 if [ -n "${PULL_REQUEST:-}" ]; then

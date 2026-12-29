@@ -229,6 +229,18 @@ open_issues() {
   gh api --paginate "repos/$(config_get repo)/issues?state=open&per_page=100" | jq -s 'add // [] | map(select(.pull_request | not))'
 }
 
+# Prints the numbers of the issues in file $1 (from open_issues) that have an open sub-issue. The list already
+# says which ones have sub-issues, which saves many questions. Needs gh.
+open_parents() {
+  local repo issue parents state
+  repo="$(config_get repo)"
+  parents="$(jq -r '.[] | select((.sub_issues_summary // {}).total != 0) | .number' "$1" | tr -d '\r')" || return 1
+  for issue in $parents; do
+    state="$(gh api --paginate "repos/$repo/issues/$issue/sub_issues?per_page=100" --jq '.[].state')" || return 1
+    if grep -qx open <<<"$state"; then echo "$issue"; fi
+  done
+}
+
 # Prints when a routine claimed issue $1 (labels.in_progress), as GitHub writes it. Prints nothing when the
 # issue has no claim, or when someone else set the label last. Needs gh.
 claimed_at() {

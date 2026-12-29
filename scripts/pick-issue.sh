@@ -28,19 +28,14 @@ trap 'rm -rf "$work"' EXIT
 
 open_issues > "$work/issues.json"
 
-# issues_with SUMMARY TOTAL: the issues that have such links; the list already says so, which saves many questions.
-issues_with() { jq -r --arg field "$1" --arg total "$2" '.[] | select((.[$field] // {})[$total] != 0) | .number' "$work/issues.json" | tr -d '\r'; }
-
-blocked="$(issues_with issue_dependencies_summary total_blocked_by)"
+# The list already says which issues have such links, which saves many questions.
+blocked="$(jq -r '.[] | select((.issue_dependencies_summary // {}).total_blocked_by != 0) | .number' "$work/issues.json" | tr -d '\r')"
 for issue in $blocked; do
   gh api --paginate "repos/$repo/issues/$issue/dependencies/blocked_by?per_page=100" \
     --jq ".[] | select(.state == \"open\") | {issue: \"$issue\", id, url: .html_url}" >> "$work/blockers"
 done
-parents="$(issues_with sub_issues_summary total)"
-for issue in $parents; do
-  gh api --paginate "repos/$repo/issues/$issue/sub_issues?per_page=100" --jq ".[] | select(.state == \"open\") | $issue" >> "$work/parents"
-done
-touch "$work/blockers" "$work/parents"
+open_parents "$work/issues.json" > "$work/parents"
+touch "$work/blockers"
 
 list_prs open > "$work/prs.json"
 prs_of_issues "$work/prs.json" > "$work/prs-of-issues.json"
