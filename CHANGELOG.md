@@ -1,6 +1,6 @@
 # Changelog
 
-## v4.0.0 (not released yet)
+## v4.0.0
 
 Breaking: role and label names changed. A run and the label sync stop with an error that names the
 replacement when a project still uses an old name in `models:`, `labels:`, `limits:`
