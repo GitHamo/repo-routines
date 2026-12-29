@@ -40,4 +40,11 @@ CI_WAIT_SECONDS=0 wait_for '[{ name: tests, status: in_progress }]'
 check "stops waiting after its limit and says so" '[ "$status" = 0 ] && [ "$(slept)" = 0 ] && grep -qF "::warning::" <<<"$output"'
 DEADLINE="$((clock + 5 * 60))" wait_for '[{ name: tests, status: in_progress }]'
 check "never waits longer than the run has left" '[ "$status" = 0 ] && [ "$(slept)" = 0 ] && grep -qF "::warning::" <<<"$output"'
+
+echo "== ci: checks the project requires"
+yq -i '.ci.required_checks = ["tests", "ci/circleci: check"]' "$world/tmp/routines-config.yml"
+wait_for '[]' '.check_runs = [{ name: "tests", sha: .pull_requests[0].sha, status: "completed", conclusion: "success" }]' '.statuses = [{ context: "ci/circleci: check", sha: .pull_requests[0].sha, state: "pending" }]' '.statuses[0].state = "success"'
+check "waits until every one has a result, also one that is reported late" '[ "$status" = 0 ] && [ "$(slept)" = 3 ]'
+CI_WAIT_SECONDS=0 wait_for '[{ name: tests }]'
+check "the warning names the one that is missing" 'grep -q "::warning::.*ci/circleci: check" <<<"$output"'
 check "waiting changes nothing on GitHub" '[ -z "$(github_changes)" ]'

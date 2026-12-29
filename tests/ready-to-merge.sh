@@ -67,6 +67,15 @@ not_finished "a workflow that waits for approval" "$pr.checks = [] | $pr.suites[
 not_finished "a failed commit status" "$pr.statuses[0].state = \"failure\""
 not_finished "a pending commit status" "$pr.statuses[0].state = \"pending\""
 
+yq -i '.ci.required_checks = ["tests", "external"]' "$world/tmp/routines-config.yml"
+is_finished "the required checks are green, one a check run and one a commit status" .
+not_finished "no required check has a result yet" "del($pr.checks, $pr.suites, $pr.statuses)"
+not_finished "one required check has no result yet" "del($pr.statuses)"
+not_finished "only a check with a similar name has a result" "$pr.statuses[0].context = \"external-2\""
+yq -i '.ci.required_checks = "external"' "$world/tmp/routines-config.yml"
+not_finished "a single name instead of a list counts too" "del($pr.statuses)"
+yq -i 'del(.ci)' "$world/tmp/routines-config.yml"
+
 finished_pr "$pr.labels += [\"ready-to-merge\"] | .pull_requests += [$pr | .number = 8 | .head = \"b\" | .labels = [\"test:passed\", \"review:ok\"]]"
 check "each pull request is decided on its own" '[ "$(github_changes)" = "" ] && grep -q "^- #7 finished" <<<"$output" && grep -q "^- #8 not finished" <<<"$output"'
 

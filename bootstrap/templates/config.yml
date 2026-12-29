@@ -20,6 +20,9 @@ commands:
   static: ""
   audit: ""               # e.g. composer audit
 
+# When CI does not run in GitHub Actions: the checks every pull request must have, named as GitHub shows them (optional):
+# ci: { required_checks: ["ci/circleci: check"] }
+
 # Map role vocabulary to labels this repo already uses (optional):
 # labels:
 #   ready: ready-for-agent      # triage is finished, whoever finished it

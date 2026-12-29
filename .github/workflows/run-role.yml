@@ -544,6 +544,7 @@ jobs:
       issues: read
       pull-requests: write
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -803,6 +804,7 @@ jobs:
       issues: read
       pull-requests: write
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1058,6 +1060,7 @@ jobs:
       issues: read
       pull-requests: write
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v5
         with:

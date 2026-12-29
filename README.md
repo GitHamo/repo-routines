@@ -50,7 +50,10 @@ reject it, close it, and it is not proposed again. All other findings go through
 them; drafts, Dependabot, forks and pull requests into other branches are left alone. Then
 `scripts/ready-to-merge.sh`, not Claude, looks at every open pull request and sets `ready-to-merge` on
 the finished ones: both verdicts passed on the latest commit, CI green, no conflicts, not a draft. A pull
-request that triggers no CI counts as green. The script removes the label where a condition no longer
+request that triggers no CI counts as green, unless `ci.required_checks` in `.routines/config.yml` names the
+checks it must have. Set that when CI runs outside GitHub Actions, such as on CircleCI: it reports only once it
+starts, and until then looks like no CI. Leave out a check that some pull requests never get, such as one with
+path filters: they would never be finished. The script removes the label where a condition no longer
 holds, at the end of each `vet-prs` run. New commits, or a change to draft, remove it at once: the
 project's `routines.yml` has a small job for that. Failing CI or new conflicts remove it at the next run.
 
@@ -140,7 +143,8 @@ when time runs out.
 Delivery and the wait always run on `ubuntu-latest`, also in a project with its own machine: nothing a session
 left behind can then reach the token that pushes, and CI may need that machine meanwhile. In a private repository
 this uses some of your GitHub Actions minutes.
-Without the secret `ROUTINES_GH_TOKEN` the new pull request starts no CI, and then counts as green.
+Without the secret `ROUTINES_GH_TOKEN` the new pull request starts no CI in GitHub Actions, and then counts as
+green, unless `ci.required_checks` is set.
 
 ## Roles
 

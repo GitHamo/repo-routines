@@ -23,6 +23,9 @@ pull_requests:
     checks:
       - { name: tests, conclusion: failure }
       - { name: lint, status: in_progress }
+    statuses:
+      - { context: "ci/circleci: check", state: failure }
+      - { context: "ci/circleci: prod", state: pending }
 YAML
 repo_api="repos/$GITHUB_REPOSITORY"
 check "issues with their labels" '[ "$(gh issue list --label todo --json number,title --jq ".[] | \"\(.number) \(.title)\"")" = "3 Totals are wrong" ]'
@@ -31,6 +34,7 @@ check "blocking links with their state" '[ "$(gh api "$repo_api/issues/3/depende
 check "comments, both ways to read them" '[ "$(gh issue view 3 --json comments --jq ".comments[0].author.login")" = ann ] && [ "$(gh api "$repo_api/issues/3/comments" --jq ".[].body")" = "Still happens" ]'
 run_kit pr-checks.sh 4
 check "check results of the pull request's latest commit" 'grep -q "^head $(remote_sha develop) " <<<"$output" && grep -q "^completed.failure.tests" <<<"$output" && grep -q "^in_progress.-.lint" <<<"$output"'
+check "also those of CI that reports commit statuses" 'grep -q "^completed.failure.ci/circleci: check" <<<"$output" && grep -q "^in_progress.-.ci/circleci: prod" <<<"$output"'
 old_sha="$(remote_sha develop)"
 human_pushes develop "Another commit"
 check "a new commit has no check results yet, the old one keeps them" '[ "$(for sha in "$(remote_sha develop)" "$old_sha"; do gh api "$repo_api/commits/$sha/check-runs" --jq .total_count; done | paste -sd " ")" = "0 2" ]'

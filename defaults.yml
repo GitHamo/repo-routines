@@ -23,6 +23,9 @@ commands:                     # each must be ONE command (no && chains) except i
   static: ""
   audit: ""
 
+ci:
+  required_checks: []         # names as GitHub shows them, e.g. ["ci/circleci: check"]: a pull request without a result of each is not finished. Set it when CI does not run in GitHub Actions
+
 labels:                       # role vocabulary -> label names in this repo
   needs_triage: needs-triage
   needs_info: needs-info

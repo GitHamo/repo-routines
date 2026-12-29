@@ -283,10 +283,17 @@ judged_last() {
   if [ -n "$revision" ] && [[ "$sha" == "$revision"* ]]; then echo true; else echo false; fi
 }
 
-# Prints every check of commit $2 in repository $1 as "STATE NAME"; STATE is running, green or failed. Each
+# Prints ci.required_checks, one name per line. A single name instead of a list counts too: ignoring it
+# would let a pull request pass without its CI.
+required_checks() {
+  yq -r '[.ci.required_checks] | flatten | .[] | select(. != null and . != "")' "$(routines_config)" | tr -d '\r'
+}
+
+# Prints every check of commit $2 in repository $1 as "STATE NAME"; STATE is running, green or failed. A
+# required check without a result counts as running: CI outside GitHub Actions reports only once it starts. Each
 # call says itself that a failure must not pass as "nothing wrong", also where `set -e` does not apply. Needs gh.
 ci_states() {
-  local repo="$1" sha="$2" runs suites statuses
+  local repo="$1" sha="$2" runs suites statuses required reported name missing=""
   # jq: the state of a check run or suite
   local state='(if .status != "completed" then "running"
     elif .conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped" then "green" else "failed" end)'
@@ -297,7 +304,12 @@ ci_states() {
     --jq ".check_suites[] | select(.app.slug == \"github-actions\") | $state + \" workflow\"")" || return 1
   statuses="$(gh api --paginate "repos/$repo/commits/$sha/status?per_page=100" \
     --jq '.statuses[] | (if .state == "success" then "green" elif .state == "pending" then "running" else "failed" end) + " " + .context')" || return 1
-  printf '%s\n' "$runs" "$suites" "$statuses" | sed '/^$/d'
+  required="$(required_checks)" || return 1
+  reported="$(printf '%s\n' "$runs" "$statuses" | cut -d ' ' -f 2-)"
+  while IFS= read -r name; do
+    if [ -n "$name" ] && ! grep -qxF -- "$name" <<<"$reported"; then missing+="running $name (no result yet)"$'\n'; fi
+  done <<<"$required"
+  printf '%s\n' "$runs" "$suites" "$statuses" "$missing" | sed '/^$/d'
 }
 
 # Prints why CI of commit $2 in repository $1 is not green: "CI did not succeed: NAME", or "CI has not

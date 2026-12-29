@@ -39,6 +39,9 @@ or `.routines/overrides/`. `docs/migrate-v3-to-v4.md` lists every step to move a
 - A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
   rank of the best issue behind it, and a shortlisted issue always lifts its blockers. Issues that block each other in a circle are reported. Used by
   `resolve-issue`.
+- New setting `ci.required_checks`, for CI outside GitHub Actions: a pull request is not finished, and the wait for CI
+  goes on, until each named check has a result.
+- The tester also sees CI that reports commit statuses, such as CircleCI. Its job now has `statuses: read`.
 - `resolve-issue` takes one issue through planner, implementer, tester and reviewer in one run, waits for CI and
   sets `ready-to-merge` when the pull request is finished.
 - A rejected pull request goes back to the implementer with all findings, for up to three rounds. Failing CI
