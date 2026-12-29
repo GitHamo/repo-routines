@@ -4,7 +4,7 @@
 
 Breaking: role and label names changed. A run and the label sync stop with an error that names the
 replacement when a project still uses an old name in `models:`, `labels:`, `limits:`
-or `.routines/overrides/`.
+or `.routines/overrides/`. `docs/migrate-v3-to-v4.md` lists every step to move a project.
 
 - You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
   `triage-issues`, `resolve-issue`, `revise-pr`, `vet-prs` or `prune-branches`. The v3 role names still start the matching routine, and `planner`
@@ -74,6 +74,8 @@ or `.routines/overrides/`.
 - Three more optional skills to install on the host, for the auditor: `codebase-design`, `code-review` and
   `improve-codebase-architecture` (`contracts/skills.yml`). Without them it still works.
 - The label sync no longer fails on existing labels in Git Bash on Windows.
+- `bootstrap/install.sh` installs v4 by default. With an exact version, such as `v4.0.0`, it also sets `kit_version`, so that
+  the engine and its scripts have the same version; before, the scripts came from the major tag.
 
 ## v3.0.0
 

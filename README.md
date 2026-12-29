@@ -1,7 +1,11 @@
 # repo-routines
 
-Shared, versioned routines that keep a GitHub repository moving on a schedule: verify issues,
-plan work, resolve one issue at a time, test and review pull requests, and clean up branches.
+Shared, versioned routines that keep a GitHub repository moving on a schedule: audit the code, verify
+issues, take one issue at a time to a finished pull request, bring open pull requests to a finished state, and clean
+up branches. You answer questions and merge.
+
+New here? [Add routines to a project](#add-routines-to-a-project). Coming from v3?
+[Move a project from v3 to v4](docs/migrate-v3-to-v4.md).
 
 Each project runs its **own** copy on its **own** schedule with its **own** tokens. Projects
 never share a run, and the shared instructions are never copied into a project: they are
@@ -163,6 +167,8 @@ How the roles hand work to each other is defined in [`contracts/labels.md`](cont
 roles/<role>.md                    what each role does (generic, {{placeholders}} for project facts)
 policies/<role>.yml                hard limits: tools, turns, GitHub permissions, labels
 contracts/                         shared rules: routines, labels and ownership, markers, report format
+docs/migrate-v3-to-v4.md           how a project moves from v3 to v4
+docs/adr/                          decisions and their reasons; GLOSSARY.md explains the words
 defaults.yml                       default project config (incl. the models table); projects override only what differs
 scripts/                           engine scripts + check-policies.sh + selftest.sh
 bootstrap/install.sh               adds routines to a project
@@ -176,7 +182,7 @@ tests/*.sh                         the tests that use them, run by selftest.sh
 ## What a project contains
 
 ```
-.github/workflows/routines.yml     the only workflow: runs a routine (by hand or from agent-host), syncs labels when the config changes, and removes ready-to-merge on new commits
+.github/workflows/routines.yml     the only workflow: runs a routine (by hand or from a scheduler), syncs labels when the config changes, and removes ready-to-merge on new commits
 .routines/config.yml               branches, runtime, commands, label names, limits
 .routines/overrides/<role>.md      optional extra rules for one role in this project
 ```
@@ -187,7 +193,7 @@ self-hosted runner where `claude` is signed in), and optionally
 
 ## How a run works
 
-1. agent-host starts the project's `routines.yml` at a slot time, passing the routine in the input `role`.
+1. A scheduler (or you) starts the project's `routines.yml`, passing the routine in the input `role`.
 2. It calls `run-role.yml@<version>`. Its first job, `start-run.sh`, refuses an unknown or unbuilt routine and
    ends the run when the project has not enabled it. Then only that routine's sessions run, each as its own
    job of at most 55 minutes with its role's GitHub permissions, and never longer than the run has left.
@@ -243,18 +249,44 @@ On a self-hosted runner the engine skips `setup-php` and `setup-node` and calls 
 From the project's root (Git Bash on Windows), with `git`, `gh` and `yq` installed:
 
 ```bash
-/path/to/repo-routines/bootstrap/install.sh v3
+/path/to/repo-routines/bootstrap/install.sh v4
 ```
 
-It creates `routines.yml`, `.routines/config.yml` and the labels, then prints the remaining
-steps: fill in the config, add the secrets yourself, protect your branches, and test one routine
-with `gh workflow run routines.yml -f role=triage-issues`.
+It creates `routines.yml`, `.routines/config.yml` and the labels, and never overwrites a file. Then it prints the remaining
+steps:
+
+1. Fill in the config: `base_branch`, `protected_branches`, `runtime` and `commands`. Every key and its default is in
+   [`defaults.yml`](defaults.yml). Commit the new files to the default branch; GitHub starts the workflow only from there.
+2. Add the secrets yourself. Without `ROUTINES_GH_TOKEN`, turn on "Allow GitHub Actions to create and approve pull
+   requests" (Settings > Actions > General), or no pull request can be opened.
+3. Protect your base and release branches with a ruleset.
+4. Try one routine: `gh workflow run routines.yml -f role=triage-issues`. An issue with the label `ready` can then be
+   taken by `resolve-issue`.
+5. Set up a schedule.
+
+A project that already uses v3 follows the [migration guide](docs/migrate-v3-to-v4.md) instead.
+
+### Schedule
+
+The workflow has no `schedule:`, because GitHub's own scheduler can run hours late. Any scheduler that can start a workflow
+will do, such as `agent-host` or a cron job on a machine where `gh` is signed in. Start one routine per night, for example:
+
+```
+0 1 * * 1,6  gh workflow run routines.yml -R owner/project -f role=resolve-issue
+0 1 * * 2    gh workflow run routines.yml -R owner/project -f role=revise-pr
+0 1 * * 3    gh workflow run routines.yml -R owner/project -f role=vet-prs
+0 1 * * 4    gh workflow run routines.yml -R owner/project -f role=audit-codebase
+0 1 * * 5    gh workflow run routines.yml -R owner/project -f role=triage-issues
+0 1 * * 0    gh workflow run routines.yml -R owner/project -f role=prune-branches
+```
+
+A project runs one routine at a time; a second one waits. When projects share a machine, give each its own `time_window`.
 
 ## Versioning
 
 Tag releases (`v1.0.0`) and move a major tag (`v1`) along with compatible releases. Projects pin
 the major tag in the `uses:` ref of `routines.yml` (`kit_version` is optional and defaults to the
-current major). Breaking changes to config keys, labels or role behaviour get a new major tag, and each project
+current major). To pin an exact version, set both to it; `install.sh v4.0.0` does. Breaking changes to config keys, labels or role behaviour get a new major tag, and each project
 moves when you choose, through a normal PR.
 
 ### Publishing a release
@@ -263,11 +295,11 @@ Releases come as a git bundle (`repo-routines-v<Version>.bundle`) when they are 
 that cannot push tags. On your computer, keep `release.ps1` next to the repo folders and run:
 
 ```
-.\release.ps1 repo-routines 2.5.0
+.\release.ps1 repo-routines 4.0.0
 ```
 
 It finds the bundle (next to the script or in Downloads), fast-forwards `main`, tags the version,
-pushes, moves the major tag (`v3`) and lists the tags on GitHub. It stops without changing anything
+pushes, moves the major tag (`v4`) and lists the tags on GitHub. It stops without changing anything
 if the bundle is missing, the working tree is dirty or the tag already exists. Wait for kit CI to be
 green before projects move to the new version.
 
@@ -288,8 +320,7 @@ GitHub access, change `policies/<role>.yml` and its sessions in `run-role.yml` t
 
 ## Limits to know
 
-- GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
-  60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
+- Routines work from GitHub state, so a run that starts late or is skipped just finds its input later.
 - The implementer never pushes itself: its token can only read the code. `scripts/deliver.sh` runs in the next
   job, pushes its branch, never forced: a new one under `branch_prefix`, or the branch of the open pull request it works on. It opens a new PR from `.routines-out/pr.md`. No
   session gets `ROUTINES_GH_TOKEN`. That also keeps the implementer working where `git push` needs an approval nobody can give.

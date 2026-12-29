@@ -1,6 +1,6 @@
 # Reusable engine. A project calls this from its own .github/workflows/routines.yml:
 #
-#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v3
+#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v4
 #
 # The start job decides which routine runs. Every session (one role at work) is its own job, because
 # GitHub token permissions must be written statically per job, and is limited to 55 minutes: a
@@ -24,10 +24,10 @@ on:
         type: string
         default: ""
       kit_version:
-        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v3."
+        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v4."
         required: false
         type: string
-        default: v3
+        default: v4
       kit_repository:
         description: "Where the kit lives"
         required: false

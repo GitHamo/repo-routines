@@ -3,6 +3,7 @@
 # changes to it; each change is also a line in $FAKE_GITHUB/changes. tests/world.sh writes the state.
 # It knows only the calls below, in the shapes the real gh returns. Any other call, flag or field is
 # written to $FAKE_GITHUB/unexpected, which fails the test. Add a call here when the kit needs it.
+#   gh repo view --json nameWithOwner
 #   gh label list|create|edit
 #   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
 #   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments, issues/N/events (labels only),
@@ -336,6 +337,11 @@ api_command() {
 }
 
 case "${1:-} ${2:-}" in
+  "repo view")
+    parse "--json --jq" "" "${@:3}"
+    [ "${#args[@]}" = 0 ] || unexpected "arguments"
+    need --json
+    query '{nameWithOwner: $repo}' | print "{nameWithOwner}" ;;
   "label "?*) label_command "${@:2}" ;;
   "issue "?*) item_command issue issues "${@:2}" ;;
   "pr "?*) item_command pr pull_requests "${@:2}" ;;
