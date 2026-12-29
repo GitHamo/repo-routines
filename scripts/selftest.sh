@@ -4,7 +4,7 @@
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
 #        fake-github, labels, time, claim, delivery, vet-prs, ci, rounds, further-rounds,
-#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, template. Default: all.
+#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, audit, template. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -18,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve audit template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -96,6 +96,18 @@ for policy in "$KIT"/policies/*.yml; do
     check "resolve-issue never approves" 'grep -qE "\"Bash\(gh pr review \*( --approve \*)?\)\"" <<<"$denied"'
   fi
 
+  if [ "$ROLE" = auditor ]; then
+    denied="${args#*--disallowedTools}"
+    for never in Edit Write NotebookEdit AskUserQuestion "Bash(git commit *)" "Bash(git push *)" "Bash(gh issue edit *)" "Bash(gh issue close *)"; do
+      check "auditor never uses: $never" 'grep -qF "\"$never\"" <<<"$denied"'
+    done
+    for skill in diagnosing-bugs codebase-design improve-codebase-architecture code-review; do
+      check "auditor may use the skill $skill" 'grep -qF "\"Skill($skill)\"" <<<"${args%%--disallowedTools*}"'
+    done
+    check "auditor runs on Opus" '[ "${argv[1]}" = opus ]'
+    check "at most ten new issues per audit" '[ "$(yq -r .limits.max_new_issues "$policy")" = 10 ] && [ "$(yq -r .limits.auditor_new_issues "$KIT/defaults.yml")" = 10 ]'
+  fi
+
   if [ "$ROLE" = implementer ]; then
     check "implementer override included" 'grep -q "Fixture override" <<<"$prompt"'
     check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'
@@ -170,6 +182,8 @@ if wanted pick-pr; then source "$KIT/tests/pick-pr.sh"; fi
 if wanted revise; then source "$KIT/tests/revise.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/resolve.sh
 if wanted resolve; then source "$KIT/tests/resolve.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/audit.sh
+if wanted audit; then source "$KIT/tests/audit.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/template.sh
 if wanted template; then source "$KIT/tests/template.sh"; fi
 

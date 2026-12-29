@@ -70,7 +70,7 @@ cleaner:
 # Model per role, all in one place. A project overrides one role with e.g. models: { planner: sonnet }.
 # Allowed: haiku, sonnet, opus. Turn limits and tools stay in policies/<role>.yml.
 models:
-  auditor: sonnet
+  auditor: opus
   triager: sonnet
   planner: haiku
   implementer: sonnet

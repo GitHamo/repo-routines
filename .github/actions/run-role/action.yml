@@ -79,6 +79,16 @@ runs:
         GH_TOKEN: ${{ inputs.gh_token }}
       run: bash "$KIT/scripts/findings.sh" > "$RUNNER_TEMP/routine-findings.md"
 
+    # After the install, so that a failing one does not use up a focus.
+    - name: Choose the focus of the audit
+      id: focus
+      if: inputs.role == 'auditor'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/.routines-kit
+        GH_TOKEN: ${{ inputs.gh_token }}
+      run: bash "$KIT/scripts/audit-focus.sh"
+
     - name: Build prompt and tool list
       id: build
       shell: bash
@@ -89,6 +99,7 @@ runs:
         PULL_REQUESTS: ${{ steps.prs.outputs.prs }}
         PULL_REQUEST: ${{ inputs.pull_request }}
         MINUTES: ${{ inputs.minutes }}
+        FOCUS: ${{ steps.focus.outputs.focus }}
       run: |
         prompt_file="$RUNNER_TEMP/routine-prompt.md"
         export FINDINGS_FILE="$RUNNER_TEMP/routine-findings.md"

@@ -16,6 +16,9 @@ A human may add `{{labels.ready}}` at any point, also to an issue without a type
 then ready, even if it still carries `{{labels.needs_triage}}` or `{{labels.needs_info}}`: do not triage
 it again, and do not ask who added the label.
 
+An architecture proposal by the auditor starts with `{{labels.needs_decision}}` instead of `{{labels.needs_triage}}`. When a
+human accepts it and removes the label, it is in the backlog and the triager takes it like any other issue.
+
 Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
 or work on it, whatever other labels it has. A pull request made for it is handled like any other.
 
@@ -35,14 +38,14 @@ the text that names the blocker, or the script makes the link again.
 
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
-| `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor | triager |
+| `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor, except on architecture proposals | triager |
 | `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager; a kit script, on the bug about a broken base branch | a human |
 | `{{labels.duplicate}}` | Same as another issue; a comment names it. Nothing runs on it | triager | a human (who also closes it) |
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | triager | triager, when the issue was updated and now verifies |
 | `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a kit script, on the bug about a broken base branch; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate. Only S and M are picked on their own; L first needs a split, or a run for that issue | planner, when there is none; a human | a human |
 | `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
-| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it | triager, planner; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it, or the text of an architecture proposal | triager, planner; auditor, on an architecture proposal it opens; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
 | `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
 | `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed; on the bug about a broken base branch, when a merged PR did not help |

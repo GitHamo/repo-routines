@@ -10,6 +10,8 @@ Skipped: <items and why, or "none">
 Problems: <anything that blocked you, failed, or needs a human, or "none">
 ```
 
+The auditor adds a line `Focus: <the focus of this audit>` after the first one, and always uses the full shape.
+
 If there was nothing to do, the whole report is: `ROLE · REPO · DATE: nothing to do.`
 
 Do not describe your reasoning step by step. Do not include secrets, tokens or environment values.

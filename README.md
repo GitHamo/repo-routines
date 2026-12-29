@@ -35,6 +35,13 @@ The input is still called `role`, and the v3 role names still work: `auditor`, `
 `planner` ends successfully without doing anything. A project lists the routines it uses in
 `routines_enabled`; starting another one ends without changes.
 
+Every `audit-codebase` run checks security and dependencies, and goes deep on one focus that rotates: bugs, then
+code smells and broken project rules, then architecture. `scripts/audit-focus.sh` takes the one after the last
+audit's, so an extra or skipped audit does not matter. It keeps the last focus in the description of the label
+`source:auditor` ("Last focus: bugs"), where you can also change it. An audit that ends early counts too. Architecture
+proposals get `needs-decision`: to accept one, answer and remove the label, and the next triage takes it; to
+reject it, close it, and it is not proposed again. All other findings go through triage. The label must exist, so run `role=labels` once first.
+
 `vet-prs` tests and reviews the open pull requests whose latest commit has no verdict yet, whoever made
 them; drafts, Dependabot, forks and pull requests into other branches are left alone. Then
 `scripts/ready-to-merge.sh`, not Claude, looks at every open pull request and sets `ready-to-merge` on
@@ -135,7 +142,7 @@ Without the secret `ROUTINES_GH_TOKEN` the new pull request starts no CI, and th
 
 | Role | Does | GitHub access |
 |---|---|---|
-| `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
+| `auditor` | Checks security, dependencies and one rotating focus, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
 | `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `ready` / `needs-info` | read code, write issues |
 | `planner` | Sizes ready issues that have no size, suggests a split for size L, and records blockers | write issues |
 | `implementer` | One given issue → commits for one PR; or one given PR → more commits and answers to your comments; or a question for you | read code (a separate kit job pushes the commits and opens the PR), write issues |

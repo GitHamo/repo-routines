@@ -9,3 +9,7 @@ source:
     diagnosing-bugs: skills/engineering/diagnosing-bugs
     tdd: skills/engineering/tdd
     pr: skills/engineering/pr
+    codebase-design: skills/engineering/codebase-design
+    code-review: skills/engineering/code-review
+    # Only a human can start this one (disable-model-invocation), so the auditor reads its file.
+    improve-codebase-architecture: skills/engineering/improve-codebase-architecture
