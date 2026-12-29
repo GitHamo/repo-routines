@@ -80,7 +80,7 @@ shapes='
   def rest_pr: rest_shared + {html_url: url("pull"), draft, merged_at, mergeable,
     head: {ref: .head, sha: sha, repo: {full_name: (if .fork then "fork/project" else $repo end)}},
     base: {ref: .base, sha: ($branches[.base] // null), repo: {full_name: $repo}}};
-  def rest_any($issues): if has("head") then rest_pr | del(.head, .base) + {comments: (.comments | length), pull_request: {url: .html_url}} else rest_issue($issues) end;
+  def rest_any($issues): if has("head") then (.comments | length) as $count | rest_pr | del(.head, .base) + {comments: $count, pull_request: {url: .html_url}} else rest_issue($issues) end;
   def in_state($s): if $s == "all" then true elif $s == "merged" then .merged_at != null
     elif $s == "closed" then .state == "closed" else .state == "open" end;
   def newest_first: sort_by(-.number);

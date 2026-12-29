@@ -89,6 +89,10 @@ comment="$(gh issue view 5 --json comments --jq '.comments[].body')"
 check "with the reason, marker and footer in one comment" 'grep -qx "This needs three migrations." <<<"$comment" && [ "$(grep -c "^<!-- routine:implementer item:issue#5 rev:.* -->$" <<<"$comment")" = 1 ] && grep -qF "**implementer** routine" <<<"$comment"'
 check "the claim is released last, so the issue is never free without the question" '[ "$(github_changes | jq -r .change | paste -sd " ")" = "issue edit issue comment issue edit" ]'
 session
+leave give-up.md "Which one?" "<!-- routine:tester item:pr#7 rev:aaaaaaaaaaaa -->"
+deliver
+check "a marker in the reason does not count: only kit scripts write them" '[ "$status" = 0 ] && [ "$(gh issue view 5 --json comments --jq ".comments[].body" | grep -c "<!-- routine:")" = 1 ]'
+session
 leave give-up.md
 : > "$project/.routines-out/give-up.md"
 deliver

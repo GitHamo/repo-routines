@@ -28,6 +28,12 @@ configure 'del(.labels.shortlist)'
 run_kit sync-labels.sh
 check "only the shortlist label is created" '[ "$status" = 0 ] && [ "$(github_changes | jq -r "\"\(.change) \(.name)\"")" = "label create shortlist" ]'
 
+: > "$FAKE_GITHUB/changes"
+configure '.labels.blocked = null'
+run_kit sync-labels.sh
+check "a setting without a value creates no label" '[ "$status" = 0 ] && [ -z "$(github_changes)" ]'
+configure 'del(.labels.blocked)'
+
 echo "== labels: old label settings"
 : > "$FAKE_GITHUB/changes"
 configure '.labels.human = "ready-for-human"'

@@ -23,6 +23,9 @@ step prepare-base.sh
 check "the newest base branch is checked out" '[ "$status" = 0 ] && [ "$(result check)" = true ] && [ "$(git -C "$project" rev-parse HEAD)" = "$(remote_sha develop)" ]'
 NUMBER=5 step prepare-base.sh
 check "not for an issue the owner gave" '[ "$status" = 0 ] && [ "$(result check)" = false ]'
+DEADLINE=$((clock + 40 * 60)) step prepare-base.sh
+check "the setup may take what the run has left, but for the last minutes" '[ "$(result check) $(result minutes)" = "true 35" ]'
+check "and the workflow holds it to that" '[ "$(yq -r '"'.jobs.base.steps[] | select(.uses == \"*/setup-project\") | .timeout-minutes'"' "$KIT/.github/workflows/run-role.yml")" = "\${{ fromJSON(steps.prepare.outputs.minutes) }}" ]'
 DEADLINE=$((clock + 25 * 60)) step prepare-base.sh
 check "not when that leaves no time for a round, and the run says so" '[ "$(result check)" = false ] && grep -qF "25 minutes left" <<<"$output"'
 commands ""

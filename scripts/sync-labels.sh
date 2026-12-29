@@ -18,7 +18,7 @@ existing="$(gh label list --limit 500 --json name --jq '.[].name')"
 has() { [[ $'\n'"${existing,,}"$'\n' == *$'\n'"${1,,}"$'\n'* ]]; }
 
 while IFS= read -r key; do
-  name="$(KEY="$key" yq -r '.labels[strenv(KEY)]' "$merged")"
+  name="$(KEY="$key" yq -r '.labels[strenv(KEY)] // ""' "$merged")"
   [ -n "$name" ] || continue
   old="$(KEY="$key" yq -r '.[strenv(KEY)].renamed_from // ""' "$KIT/contracts/labels.yml")"
   if has "$name"; then

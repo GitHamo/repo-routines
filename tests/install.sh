@@ -38,3 +38,7 @@ check "a second install keeps your files and labels" '[ "$status" = 0 ] && grep 
 rm "$workflow"
 install v4.0.0
 check "with an exact version, the engine and its scripts have that version" '[ "$(engine .uses | cut -d @ -f 2) $(engine .with.kit_version)" = "v4.0.0 v4.0.0" ]'
+sed -i '/kit_version:/d' "$workflow"
+cp "$workflow" "$world/kept.yml"
+install v4.0.0
+check "a workflow that exists is never changed, also with an exact version" '[ "$status" = 0 ] && cmp -s "$workflow" "$world/kept.yml"'

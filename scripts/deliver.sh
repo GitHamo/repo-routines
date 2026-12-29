@@ -77,7 +77,8 @@ if [ -e "$give_up_file" ]; then
   fi
   # The label first: when the comment then fails, the item is still not picked again.
   [ -z "$needs_decision" ] || gh "$kind" edit "$item" --add-label "$needs_decision" > /dev/null
-  reason="$(cat "$give_up_file")"
+  # Only kit scripts write markers: a hidden comment in the text becomes visible.
+  reason="$(sed 's/<!--/\&lt;!--/g' "$give_up_file")"
   # Also in the log: when the comment fails, nothing asks the question again.
   printf 'The implementer gave up #%s:\n%s\n' "$item" "$reason"
   gh "$kind" comment "$item" --body-file - > /dev/null <<EOF

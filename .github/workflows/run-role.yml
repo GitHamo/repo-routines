@@ -308,6 +308,7 @@ jobs:
         run: bash "$KIT/scripts/prepare-base.sh"
       - name: Set up the project
         if: steps.prepare.outputs.check == 'true'
+        timeout-minutes: ${{ fromJSON(steps.prepare.outputs.minutes) }}
         uses: ./.routines-kit/.github/actions/setup-project
         with:
           php: ${{ steps.cfg.outputs.php }}

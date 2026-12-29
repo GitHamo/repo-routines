@@ -149,3 +149,20 @@ for question in issues/3/comments issues/3/sub_issues; do
   check "no answer about $question: no question, the others are handled, the job fails" '[ "$status" != 0 ] && [ "$(changes | grep -v "^issue edit 4 ")" = "" ]'
 done
 check "the others are handled" 'gh issue view 4 --json labels --jq ".labels[].name" | grep -qx blocked'
+
+echo "== blocked: more comments than one page"
+given_github <<'YAML'
+labels: [blocked, needs-decision]
+issues:
+  - { number: 2 }
+  - { number: 9, body: "Blocked by #2", comments: [{ body: First }, { body: Second }] }
+  - number: 10
+    labels: [blocked]
+    comments: [{ author: "github-actions[bot]", body: "What blocks it?\n\n<!-- routine:sync-blocked item:issue#10 rev:x -->" }, { body: Later }]
+YAML
+# Older versions of gh print every page as a list of its own. Here a page has one comment.
+mkdir "$world/pages"
+printf '#!/usr/bin/env bash\nif [[ "$*" == *"/comments?"* ]]; then "$KIT/tests/fake-github/gh" "$@" | command jq -c ".[] | [.]"; exit; fi\nexec "$KIT/tests/fake-github/gh" "$@"\n' > "$world/pages/gh"
+chmod +x "$world/pages/gh"
+PATH="$world/pages:$PATH" sync_blocked
+check "a blocker is linked once, and an earlier question is found on any page" 'changed "$(printf "issue blocked by 9 2\nissue edit 9 +blocked -")"'

@@ -118,7 +118,8 @@ only when the new name does not exist yet and is not mapped to something else.
 Then go through the open issues once. v4 only picks issues with the `ready` label, and the triager does not
 verify an issue again that it verified in v3, so an issue you miss here waits forever. The commands use `ready-for-agent`; put in your name for `ready`.
 
-1. **Verified issues**, when `ready` is mapped to a label that already existed. The old label is then still there:
+1. **Verified issues**, when `ready` is mapped to a label that already existed. The old label is then still there. When your v3 config had
+   another name for `verified`, use that name here and below:
 
    ```bash
    gh issue list --label verified --limit 500 --json number --jq '.[].number' | tr -d '\r' |

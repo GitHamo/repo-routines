@@ -59,7 +59,7 @@ sync_issue() {
 
   echo '[]' > "$work/comments.json"
   if [ "$comment_count" != 0 ]; then
-    gh api --paginate "repos/$repo/issues/$issue/comments?per_page=100" > "$work/comments.json" || return 1
+    gh api --paginate "repos/$repo/issues/$issue/comments?per_page=100" | jq -s 'add // []' > "$work/comments.json" || return 1
   fi
   # On a public repository anyone can comment, so a stranger's comment does not block an issue.
   named="$(jq --argjson n "$issue" --slurpfile open "$work/open.json" '

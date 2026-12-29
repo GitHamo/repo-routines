@@ -36,11 +36,13 @@ write_once() {
   fi
 }
 
-write_once "$KIT/bootstrap/templates/routines.yml" ".github/workflows/routines.yml"
+workflow=.github/workflows/routines.yml
+new_workflow=false
+if [ ! -e "$workflow" ]; then new_workflow=true; fi
+write_once "$KIT/bootstrap/templates/routines.yml" "$workflow"
 write_once "$KIT/bootstrap/templates/config.yml" ".routines/config.yml"
 # The engine loads its scripts and roles from the major version unless it is told otherwise.
-workflow=.github/workflows/routines.yml
-if [ "$KIT_VERSION" != "$MAJOR" ] && grep -qF "run-role.yml@$KIT_VERSION" "$workflow" && ! grep -q "kit_version:" "$workflow"; then
+if [ "$new_workflow" = true ] && [ "$KIT_VERSION" != "$MAJOR" ]; then
   sed "s#^\( *\)kit_repository: .*#&\n\1kit_version: ${KIT_VERSION}   \# the same version as in uses:#" "$workflow" > "$workflow.new"
   mv "$workflow.new" "$workflow"
 fi

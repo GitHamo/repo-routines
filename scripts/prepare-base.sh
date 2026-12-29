@@ -2,7 +2,8 @@
 # Decides if a run of resolve-issue tests the base branch before it picks an issue, and checks out the newest
 # base branch for that. It does not when the owner gave the issue NUMBER, without a test command in the
 # project's config, or when too little time would be left for a round.
-# Writes the step output check: true or false. Needs KIT, DEADLINE and a checkout with all branches.
+# Writes the step outputs check: true or false, and minutes: how long the setup of the project may take, so that
+# it cannot go on after the end of the run. Needs KIT, DEADLINE and a checkout with all branches.
 set -euo pipefail
 : "${KIT:?KIT is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -18,4 +19,5 @@ minutes="$(base_minutes)"
 base="$(config_get base_branch)"
 git switch --quiet --detach "origin/$base"
 out check true
+out minutes "$(($(minutes_left) - reserve_minutes))"
 echo "Testing $base at $(git rev-parse --short=12 HEAD)"
