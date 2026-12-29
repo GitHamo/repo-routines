@@ -35,6 +35,8 @@ blockers: nothing else is picked before it. At size L, do add `{{labels.needs_de
    - **Too big**: size L, and you did not suggest a split before → add `{{labels.needs_decision}}` and comment with a split into issues of
      size S or M, in the order to build them. Start that comment with "Suggested split:". Never split or edit the issue yourself.
    - **A decision**: needs product or design input → add `{{labels.needs_decision}}` and ask one short question.
+   - **Human step**: it has one, as the labels contract defines it → add `{{labels.needs_decision}}`, also on a given issue. Name the
+     step (for a package its name) and suggest a small issue for only that step, with `{{labels.ready_for_human}}`, that blocks this one.
 3. Comment once on each issue you handled, with a one-line reason, your marker and the footer.
 
 ## Never

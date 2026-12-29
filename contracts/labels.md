@@ -39,6 +39,17 @@ blocker named in the issue's own text or in a comment of a project member. A scr
 the comment or a sentence with "Blocked by". To undo a link, also change
 the text that names the blocker, or the script makes the link again.
 
+### Human steps
+
+The implementer works unattended, with only the commands of its policy. A **human step** is a part of an issue that it
+cannot do:
+- install, upgrade or remove a package (Composer, npm or any other), so also any change to a lock file;
+- create or see a secret, key or paid account. Code that reads one from the environment is not a human step;
+- change or check a live system, or try something on a real device.
+
+An issue with a human step is not ready, however clear it is. It is no obstacle when the step is already done on
+`{{base_branch}}`, when another issue that blocks this one covers it, or when a comment of the owner says how it is dealt with.
+
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
 | `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor, except on architecture proposals | triager |
@@ -48,7 +59,7 @@ the text that names the blocker, or the script makes the link again.
 | `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a kit script, on the bug about a broken base branch; a human | a human |
 | `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate. Only S and M are picked on their own; L first needs a split, or a run for that issue | planner, when there is none; a human | a human |
 | `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
-| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it, or the text of an architecture proposal | triager, planner; auditor, on an architecture proposal it opens; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it, who does a human step); a comment asks it, or the text of an architecture proposal | triager, planner; auditor, on an architecture proposal it opens; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
 | `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
 | `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed; on the bug about a broken base branch, when a merged PR did not help |

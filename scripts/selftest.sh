@@ -109,6 +109,9 @@ for policy in "$KIT"/policies/*.yml; do
     check "at most ten new issues per audit" '[ "$(yq -r .limits.max_new_issues "$policy")" = 10 ] && [ "$(yq -r .limits.auditor_new_issues "$KIT/defaults.yml")" = 10 ]'
   fi
 
+  case "$ROLE" in
+    triager|planner|implementer) check "human steps defined and used" 'grep -qx "### Human steps" <<<"$prompt" && grep -qi "human step.*as the labels contract defines it" <<<"$prompt"' ;;
+  esac
   if [ "$ROLE" = implementer ]; then
     check "implementer override included" 'grep -q "Fixture override" <<<"$prompt"'
     check "argv keeps tool patterns whole" 'printf "%s\n" "${argv[@]}" | grep -qx "Bash(git push \*)"'

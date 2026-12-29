@@ -1,5 +1,11 @@
 # Changelog
 
+## v4.0.3
+
+- The triager no longer calls an issue ready when a part of it is a **human step**: a new or changed package, a secret or
+  account, a live system or a real device. It asks you with `labels.needs_decision`, names the step and suggests a small issue
+  for it. The planner does the same for issues that you marked ready yourself, and the implementer gives up before it writes code.
+
 ## v4.0.2
 
 - A session that did not do its work no longer ends green: a run fails when Claude did not start, or when the tester or the

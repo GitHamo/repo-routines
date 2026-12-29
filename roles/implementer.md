@@ -16,6 +16,9 @@ only there: commits on another branch are lost.
 2. Plan: files to change, the change, and which tests prove it. If it is bigger than one focused
    change, or needs a decision, give it up (see below). An issue of size L was given by the owner, who decided
    that it is worth its size: size alone is then no reason.
+   Look for a human step too, as the labels contract defines it. You cannot install packages: when one is missing, give up
+   now, before you write code, and name it. Never work around it: do not edit a lock file by hand, install through another
+   command, or copy the package's code into the project.
 3. Implement test-first: a test that fails without the fix, then the fix. You may delegate the
    implementation to a sub-agent, but you review its full diff yourself as a strict senior reviewer.
 4. Run `{{commands.test}}` (and `{{commands.test_js}}`, `{{commands.static}}` if configured). If you

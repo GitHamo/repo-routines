@@ -71,6 +71,10 @@ The role that finds and removes stale routine branches.
 An issue whose triage is finished, whether a human or the triager finished it. A bug about a broken base branch is ready from the start.
 _Avoid_: Todo, verified
 
+**Human step**:
+A part of an issue that the implementer cannot do, such as adding a package, a secret or a check on a real device.
+_Avoid_: Manual step
+
 **Shortlist**:
 Ready issues that a human put ahead of all others, so they and their blockers are picked first.
 _Avoid_: Todo, queue

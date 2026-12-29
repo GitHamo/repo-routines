@@ -102,9 +102,11 @@ For each issue:
    Reading the code alone is never a confirmation. If you tried and could not run it (for example it needs
    a service that is not here, or data you do not have), say exactly what is
    missing and treat the issue as not confirmed.
-3. Decide:
+3. Look for a human step, as the labels contract defines it, before you decide. You may install packages here, the
+   implementer may not: when your check, or the change itself, needs a package that `{{base_branch}}` does not have, that is one.
+4. Decide:
    - **Ready**: you ran it and saw the issue occur, you read the code, the expected result is
-     clear, and it is one focused change.
+     clear, it is one focused change, and it has no open human step.
      Add `{{labels.ready}}`, remove `{{labels.needs_triage}}` and `{{labels.needs_info}}`.
      Comment with how you confirmed it (the test you used, inline, if any) and the files involved.
      Without a run you never add `{{labels.ready}}`, for any kind of issue.
@@ -112,13 +114,18 @@ For each issue:
      remove `{{labels.needs_triage}}`. Comment with exactly what is missing and what you tried.
    - **Needs a decision**: it asks for a product or design decision, or is clearly several changes.
      Add `{{labels.needs_decision}}` and comment why. Do not split or rewrite it.
+   - **Human step**: the implementer cannot do a part of it. Never ready, also when you confirmed the rest. Add
+     `{{labels.needs_decision}}`. Comment with the exact step (for a package its name, and the version if you tried
+     one) and ask the owner to choose: a small issue for only that step, with `{{labels.ready_for_human}}` and
+     linked as a blocker of this one, or `{{labels.ready_for_human}}` on this whole issue. Suggest the first when the rest
+     is normal code. Never open that issue or add that label yourself.
    - **Duplicate** after all: add `{{labels.duplicate}}` and name the other issue, as in part 1.
    - **Possibly already fixed**: say so in a comment with evidence and use `{{labels.needs_info}}`.
      Never close it yourself.
-4. Start every comment of this part with one evidence line, so a reader can tell a run from a reading:
+5. Start every comment of this part with one evidence line, so a reader can tell a run from a reading:
    - `Evidence: ran. <command>; <what it showed>.`
    - `Evidence: not run. <what is missing to run it>.` (never with a ready verdict)
-5. End every comment, in both parts, with your marker (`rev:` = the issue's updatedAt) and the footer.
+6. End every comment, in both parts, with your marker (`rev:` = the issue's updatedAt) and the footer.
 
 ## Never
 Commit, push, open, close or reopen issues, change titles or bodies, assign people, add size labels,
