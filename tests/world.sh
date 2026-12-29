@@ -63,7 +63,7 @@ new_world() {
   remember_remote
 
   (
-    cd "$project"
+    cd "$project" || exit 1
     ROLE="$1" RUNNER_TEMP="$world/tmp" GITHUB_ENV="$world/env" GITHUB_OUTPUT="$world/out" \
       bash "$KIT/scripts/read-config.sh" > /dev/null
   )

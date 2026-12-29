@@ -25,7 +25,10 @@ wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 fail=0
 output=""   # of the last kit script, set by run_kit
 check() {
-  if eval "$2"; then echo "  ok    $1"; return; fi
+  # Without pipefail: in "... | grep -q X" grep stops at the first match, and what still writes to it then fails.
+  set +o pipefail
+  if eval "$2"; then set -o pipefail; echo "  ok    $1"; return; fi
+  set -o pipefail
   echo "  FAIL  $1"
   [ -z "$output" ] || sed 's/^/        | /' <<<"$output"
   fail=1
