@@ -7,25 +7,52 @@ rename a label that your role does not own. Names below are this repository's ac
 ## Issue flow
 
 `Backlog` (open issue with none of the state labels below)
-→ one type label, `{{labels.duplicate}}` or `{{labels.human}}` (triager)
-→ `{{labels.verified}}` or `{{labels.needs_info}}` (triager)
-→ `{{labels.todo}}` (planner)
-→ `{{labels.in_progress}}` (fixer, while its PR is being made)
+→ one type label, `{{labels.duplicate}}` or `{{labels.needs_decision}}` (triager)
+→ `{{labels.ready}}` or `{{labels.needs_info}}` (triager)
+→ `{{labels.in_progress}}` (a kit script, while the implementer works on it and while its PR is open)
 → closed by a merged PR (only a human merges).
+
+A human may add `{{labels.ready}}` at any point, also to an issue without a type label. The issue is
+then ready, even if it still carries `{{labels.needs_triage}}` or `{{labels.needs_info}}`: do not triage
+it again, and do not ask who added the label.
+
+An architecture proposal by the auditor starts with `{{labels.needs_decision}}` instead of `{{labels.needs_triage}}`. When a
+human accepts it and removes the label, it is in the backlog and the triager takes it like any other issue.
+
+Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
+or work on it, whatever other labels it has. A pull request made for it is handled like any other.
+
+The triager also skips an issue that only groups others: a parent with open sub-issues, or one with
+`{{labels.planning_map}}`. Its sub-issues are the work.
+
+A script picks the next issue, never a role. It can be picked when it has `{{labels.ready}}` and size S or M, and
+no open blocker, open pull request, open sub-issues, `{{labels.planning_map}}`, `{{labels.needs_decision}}`,
+`{{labels.ready_for_human}}`, `{{labels.in_progress}}`, `{{labels.duplicate}}` or `{{labels.wontfix}}`. Order:
+`{{labels.shortlist}}`, size, bug, number of issues waiting behind it, age. A blocker ranks as the best
+issue waiting behind it. Only issues that could be picked themselves once
+their blockers are closed count for that. A ready issue with `{{labels.shortlist}}` always lifts its blockers to
+the shortlist, unless it is a duplicate, will not be done or is part of a circle.
+
+GitHub's blocking links decide what is blocked. A role that finds a blocker comments "Blocked by #N" with
+the reason; a kit script turns that into a link and sets `{{labels.blocked}}`. It does the same for a
+blocker named in the issue's own text or in a comment of a project member. A script reads that text, so start
+the comment or a sentence with "Blocked by". To undo a link, also change
+the text that names the blocker, or the script makes the link again.
 
 | Label | Meaning | Added by | Removed by |
 |---|---|---|---|
-| `{{labels.needs_triage}}` | Opened by a routine, not yet verified by triager | auditor | triager |
-| `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager | a human |
+| `{{labels.needs_triage}}` | Opened by a routine, not yet triaged | auditor, except on architecture proposals | triager |
+| `{{labels.type_bug}}` / `{{labels.type_feature}}` / `{{labels.type_chore}}` | What kind of issue it is; also shows that the triager has sorted it | triager; a kit script, on the bug about a broken base branch | a human |
 | `{{labels.duplicate}}` | Same as another issue; a comment names it. Nothing runs on it | triager | a human (who also closes it) |
 | `{{labels.needs_info}}` | Cannot be verified as written; a comment says what is missing | triager | triager, when the issue was updated and now verifies |
-| `{{labels.verified}}` | Reproduced or confirmed on the base branch, clear and focused | triager | triager, if it stops reproducing |
-| `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate | planner | planner |
-| `{{labels.blocked}}` | Depends on an open issue; a comment names it | planner | planner, once the blocker is closed |
-| `{{labels.human}}` | Waits for your decision (is it wanted, what exactly, how to split it); a comment asks the question | triager, planner, fixer | a human |
-| `{{labels.todo}}` | Ready for the fixer; planner keeps at most `limits.todo_wip` of these | planner; fixer when it releases a claim | fixer, when it adds in-progress |
-| `{{labels.in_progress}}` | Claimed by a fixer run; a PR exists or is being made | fixer | fixer (stale claim with no branch/PR after 2 days) |
-| `{{labels.source_auditor}}` | Opened by auditor | auditor | never |
+| `{{labels.ready}}` | Triage is finished, whoever finished it. The triager adds it only after confirming the issue on the base branch. It stays while the issue is worked on | triager; a kit script, on the bug about a broken base branch; a human | a human |
+| `{{labels.size_s}}` / `{{labels.size_m}}` / `{{labels.size_l}}` | Effort estimate. Only S and M are picked on their own; L first needs a split, or a run for that issue | planner, when there is none; a human | a human |
+| `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
+| `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it); a comment asks it, or the text of an architecture proposal | triager, planner; auditor, on an architecture proposal it opens; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
+| `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
+| `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
+| `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed; on the bug about a broken base branch, when a merged PR did not help |
+| `{{labels.source_auditor}}` | Opened by auditor. A kit script keeps the focus of the last audit in the description of this label, so every audit needs it | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |
 
 ## Pull request flow
@@ -36,10 +63,8 @@ rename a label that your role does not own. Names below are this repository's ac
 | `{{labels.test_failed}}` | Does not resolve the issue, or breaks tests; a comment explains | tester | tester, after new commits |
 | `{{labels.review_ok}}` | Diff is correct, safe, in scope and follows project rules | reviewer | reviewer, after new commits |
 | `{{labels.review_changes}}` | Changes requested in a review comment | reviewer | reviewer, after new commits |
-
-A PR is ready for a human when it has both `{{labels.test_passed}}` and `{{labels.review_ok}}`.
-The fixer works on PRs labelled `{{labels.test_failed}}` or `{{labels.review_changes}}`, and on
-unanswered human comments, before it starts any new issue.
+| `{{labels.ready_to_merge}}` | Finished: not a draft, no conflicts, CI green, tester and reviewer passed on the latest commit | a kit script; never a role | a kit script; never a role |
+| `{{labels.needs_decision}}` | A question waits for a human; a comment asks it. After three rejected rounds, when two resumed runs brought no verdict or new commits, or when the implementer gives up on it. A comment by the owner starts the count of rounds again | a kit script | a human; a kit script, when `revise-pr` takes the pull request up after the owner commented |
 
 ## Human-only actions
 

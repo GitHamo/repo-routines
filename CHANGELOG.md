@@ -1,5 +1,86 @@
 # Changelog
 
+## v4.0.0
+
+Breaking: role and label names changed. A run and the label sync stop with an error that names the
+replacement when a project still uses an old name in `models:`, `labels:`, `limits:`
+or `.routines/overrides/`. `docs/migrate-v3-to-v4.md` lists every step to move a project.
+
+- You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
+  `triage-issues`, `resolve-issue`, `revise-pr`, `vet-prs` or `prune-branches`. The v3 role names still start the matching routine, and `planner`
+  ends successfully without doing anything.
+- New optional input `number`: `triage-issues` and `resolve-issue` can be started for one given issue,
+  `vet-prs` and `revise-pr` for one given pull request.
+- `roles_enabled` is replaced by `routines_enabled`, a list of routines (default: all). A config that
+  still sets the old one stops the run.
+- Every session is its own job, limited to 55 minutes (the triager had 80, the auditor 45, the cleaner 20).
+- `fixer` is now **implementer**, without the permission to push. Markers written under all earlier role
+  names still count.
+- `labels.verified` is now `labels.ready`: triage is finished, whether you or the triager finished it.
+  Its default name is `ready`; the label sync renames an existing `verified`. A project that uses its
+  own label, such as `ready-for-agent`, maps it here.
+- `labels.todo` is replaced by `labels.shortlist`, a separate, optional label that only you set: ready
+  issues to pick before all others. Set it to `""` for no shortlist. The planner no longer fills a
+  queue, and `limits.todo_wip` is gone: remove it. Add the ready label to open issues that carry `todo` or
+  `in-progress`: v3 removed `verified` from them.
+- `labels.human` is split. `labels.needs_decision` means that a question waits for you;
+  `labels.ready_for_human` means that a human does the work, and every role skips the issue.
+- `vet-prs` runs the tester and then the reviewer, each in its own session, on pull requests a script
+  chose. They form their verdict before they read comments, and no longer wait for CI. Without a pull
+  request to judge, Claude is not started.
+- New label `labels.ready_to_merge` for finished pull requests. No role sets it: a script does, at the end
+  of `vet-prs`, and removes it when a condition no longer holds.
+- The project's `routines.yml` must also grant `statuses: read`, and has a new job that removes
+  `ready-to-merge` as soon as a pull request gets new commits or becomes a draft. Take both from the template.
+- GitHub's blocking links decide what is blocked, and `labels.blocked` mirrors them. A script does this at
+  the end of `triage-issues`: it turns a blocker named only in text ("Blocked by #12", or a list under such
+  a heading) into a link, sets and removes the label, and asks one question about an issue with the label
+  but without a known blocker. The planner no longer touches the label.
+- A script picks the next issue: shortlist, size, bug, number of issues waiting behind, age; a blocker takes the
+  rank of the best issue behind it, and a shortlisted issue always lifts its blockers. Issues that block each other in a circle are reported. Used by
+  `resolve-issue`.
+- New setting `ci.required_checks`, for CI outside GitHub Actions: a pull request is not finished, and the wait for CI
+  goes on, until each named check has a result.
+- The tester also sees CI that reports commit statuses, such as CircleCI. Its job now has `statuses: read`.
+- `resolve-issue` takes one issue through planner, implementer, tester and reviewer in one run, waits for CI and
+  sets `ready-to-merge` when the pull request is finished.
+- A rejected pull request goes back to the implementer with all findings, for up to three rounds. Failing CI
+  counts as a rejection, unless the same check also fails on the base branch. The count belongs to the pull
+  request and is kept in comments of a script; a comment by the owner starts it again. After the third rejection
+  the pull request stays open with `needs-decision`.
+- A `resolve-issue` run without a given issue first resumes the oldest unfinished pull request of an earlier run,
+  at the tester or at the implementer; after two resumes without result it gets `needs-decision`. A claimed issue without a pull request is released; after two such crashes
+  it gets `needs-decision`. A run stopped by the Claude usage limit is a crash too.
+- `resolve-issue` tests the base branch with the project's own commands before it picks an issue. When a command
+  fails twice in a row, it opens one ready bug with the output, or reuses the open one, and works on that first.
+- **Routines may now push to branches made by humans** (`docs/adr/0002-routines-push-to-human-branches.md`). `revise-pr` takes the oldest open pull request
+  with an unanswered comment by the owner, conflicts, failing CI or a rejected verdict, whoever made its branch, and
+  brings it to finished in up to three rounds. It answers the comments by the owner that need a reply, and solves conflicts by merging the
+  base branch in. Drafts, pull requests into other branches, `release/*`, `hotfix/*`, Dependabot, forks and protected
+  branches are left alone; delivery refuses them too, never forces, and pushes nothing when someone changed the branch
+  meanwhile. To keep it off, leave `revise-pr` out of `routines_enabled`. Routines still delete only branches under `branch_prefix`.
+- New setting `time_window` (`start`, `end`, `timezone`): a run that starts inside it ends by its end. Any
+  other run may take 150 minutes. A round starts only with 25 minutes left, and no session gets more time
+  than the run has left. A self-hosted machine needs time zone data for a `timezone` other than UTC.
+- The implementer gets its issue from a script, which also claims it and makes the branch. It no longer picks,
+  sets labels or works on open pull requests. Delivery also pushes the commits of a session that ended early,
+  and always releases the claim when there is no pull request.
+- The implementer's token can only read the code. Delivery is a job of its own on `ubuntu-latest`.
+- `ROUTINES_GH_TOKEN` is used only to push and to open pull requests; no session gets it any more.
+- The planner sizes only ready issues without a size, and keeps the sizes you set. It still looks for blockers
+  of the others.
+- New setting `labels.planning_map` (default `wayfinder:map`): issues that only plan others are never picked.
+- The triager leaves planning maps and parents with open sub-issues alone: their sub-issues are the work.
+- **auditor**: every audit covers security and dependencies plus one focus that rotates: bugs, code smells and rule
+  violations, architecture. The description of the label `labels.source_auditor` remembers the last one, so that
+  label must exist (run `role=labels`) and must have a name: with `""` the audit stops. Architecture proposals get `needs-decision` instead of `needs-triage`. The auditor runs on Opus
+  (was Sonnet; set `models: { auditor: sonnet }` to keep it).
+- Three more optional skills to install on the host, for the auditor: `codebase-design`, `code-review` and
+  `improve-codebase-architecture` (`contracts/skills.yml`). Without them it still works.
+- The label sync no longer fails on existing labels in Git Bash on Windows.
+- `bootstrap/install.sh` installs v4 by default. With an exact version, such as `v4.0.0`, it also sets `kit_version`, so that
+  the engine and its scripts have the same version; before, the scripts came from the major tag.
+
 ## v3.0.0
 
 Breaking: projects must move `uses:` from `v2` to `v3` and use the new role names.

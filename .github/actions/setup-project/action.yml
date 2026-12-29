@@ -1,0 +1,67 @@
+name: Set up the project
+description: >-
+  Makes the project's PHP and Node available and installs its dependencies. Needs the kit in .routines-kit and
+  scripts/read-config.sh to have run in this job.
+
+inputs:
+  php:
+    description: PHP version; empty = no PHP
+    required: false
+    default: ""
+  php_extensions:
+    description: PHP extensions, separated by commas
+    required: false
+    default: ""
+  node:
+    description: Node version; empty = no Node
+    required: false
+    default: ""
+  install:
+    description: '"true" = run the install and prepare commands of the project'
+    required: true
+  private_packages_token:
+    description: Optional token for private Composer/npm packages (used only while installing)
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up PHP
+      if: inputs.php != '' && runner.environment == 'github-hosted'
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ inputs.php }}
+        extensions: ${{ inputs.php_extensions }}
+        tools: composer:v2
+        coverage: none
+
+    - name: Set up Node
+      if: inputs.node != '' && runner.environment == 'github-hosted'
+      uses: actions/setup-node@v5
+      with:
+        node-version: ${{ inputs.node }}
+
+    - name: Select PHP and Node on a self-hosted runner
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        PHP_VERSION: ${{ inputs.php }}
+        NODE_VERSION: ${{ inputs.node }}
+      run: |
+        need() {
+          command -v "$1" >/dev/null || {
+            echo "::error::This self-hosted runner has no '$1' command. See 'Self-hosted runner contract' in the repo-routines README."
+            exit 1
+          }
+        }
+        if [ -n "$PHP_VERSION" ]; then need use-php; use-php "$PHP_VERSION"; fi
+        if [ -n "$NODE_VERSION" ]; then need use-node; use-node "$NODE_VERSION"; fi
+
+    - name: Install project dependencies
+      if: inputs.install == 'true'
+      shell: bash
+      env:
+        KIT: ${{ github.workspace }}/.routines-kit
+        PRIVATE_PACKAGES_TOKEN: ${{ inputs.private_packages_token }}
+      run: bash "$KIT/scripts/install-project.sh"

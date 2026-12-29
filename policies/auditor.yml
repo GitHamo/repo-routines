@@ -1,7 +1,7 @@
 role: auditor
 summary: Scans the whole codebase for problems and opens a few well-evidenced issues. Never changes code.
 
-github:                     # must match the auditor job in run-role.yml
+github:                     # must match every auditor session in run-role.yml
   contents: read
   issues: write
 
@@ -23,9 +23,15 @@ claude:
     - Bash(gh issue view *)
     - Bash(gh issue create *)
     - Bash(gh search issues *)
+    - Skill(diagnosing-bugs)  # installed on the host, see contracts/skills.yml
+    - Skill(codebase-design)
+    - Skill(improve-codebase-architecture)
+    - Skill(code-review)
   disallowed_tools:
     - Edit
     - Write
+    - NotebookEdit
+    - AskUserQuestion         # nobody is there to answer
     - Bash(git push *)
     - Bash(git commit *)
     - Bash(gh issue close *)
@@ -34,4 +40,4 @@ claude:
 
 limits:
   max_new_issues: 10         # lowered further by config limits.auditor_new_issues
-may_set_labels: [needs_triage, source_auditor]
+may_set_labels: [needs_triage, needs_decision, source_auditor]   # needs_decision: only on architecture proposals

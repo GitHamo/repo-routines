@@ -1,0 +1,47 @@
+# The routines, and the roles each one calls, in this order. scripts/start-run.sh reads it when a
+# run starts; scripts/check-policies.sh checks that run-role.yml calls the same roles in this order.
+#   takes: the item a run can be started for with a number: issue or pull-request
+#   rounds: how often a rejected pull request may go through the roles from the implementer on; the count
+#           belongs to the pull request, not to the run (scripts/next-step.sh), so it is the same for every routine
+#   crashes: how many runs may claim an issue and end without a pull request, before the owner is asked
+#   resumes: how often runs may resume a pull request at the same commit and step, before the owner is asked
+#   built: false = known, but this version of the kit cannot run it yet
+routines:
+  audit-codebase:
+    roles: [auditor]
+    built: true
+  triage-issues:
+    roles: [triager]
+    takes: issue
+    built: true
+  resolve-issue:
+    roles: [planner, implementer, tester, reviewer]
+    rounds: 3
+    crashes: 2
+    resumes: 2
+    takes: issue
+    built: true
+  revise-pr:
+    roles: [implementer, tester, reviewer]
+    rounds: 3
+    resumes: 2
+    takes: pull-request
+    built: true
+  vet-prs:
+    roles: [tester, reviewer]
+    takes: pull-request
+    built: true
+  prune-branches:
+    roles: [cleaner]
+    built: true
+
+# Names that start a routine in v3, where a run was started by its role. They still work, so one
+# schedule can serve projects on both versions. "" = the run ends successfully and does nothing.
+v3_names:
+  auditor: audit-codebase
+  triager: triage-issues
+  planner: ""                 # its work is now part of resolve-issue
+  fixer: resolve-issue
+  tester: vet-prs
+  reviewer: revise-pr
+  cleaner: prune-branches

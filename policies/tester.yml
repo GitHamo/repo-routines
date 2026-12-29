@@ -1,11 +1,12 @@
 role: tester
 summary: Checks that each open PR really resolves its issue (new tests fail without the change, pass with it) and labels the PR. May write throwaway checks locally; never commits or pushes.
 
-github:                     # must match the tester job in run-role.yml
+github:                     # must match every tester session in run-role.yml
   contents: read
   issues: read
   pull-requests: write
   checks: read
+  statuses: read
 
 runtime:
   install: true
@@ -43,7 +44,7 @@ claude:
     - Bash(gh pr list *)
     - Bash(gh pr view *)
     - Bash(gh pr diff *)
-    - Bash(bash .routines-kit/scripts/pr-checks.sh *)   # gh pr checks needs more than checks: read
+    - Bash(bash .routines-kit/scripts/pr-checks.sh *)   # gh pr checks needs more than the job may read
     - Bash(gh pr checkout *)
     - Bash(gh pr comment *)
     - Bash(gh pr edit *)
@@ -55,6 +56,7 @@ claude:
     - Bash(git push *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)
+    - Bash(gh issue close *)
     - Bash(gh pr review *)
     - Bash(gh api *)
 

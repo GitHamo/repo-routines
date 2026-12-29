@@ -1,24 +1,33 @@
 # Reusable engine. A project calls this from its own .github/workflows/routines.yml:
 #
-#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v3
+#   uses: GitHamo/repo-routines/.github/workflows/run-role.yml@v4
 #
-# Each role has its own job, because GitHub token permissions must be written
-# statically per job. Keep every job's permissions in sync with policies/<role>.yml
-# (scripts/check-policies.sh verifies this in CI).
-name: Run routine role
+# The start job decides which routine runs. Every session (one role at work) is its own job, because
+# GitHub token permissions must be written statically per job, and is limited to 55 minutes: a
+# waiting job may wait 60 for a self-hosted runner. A session's `if` names its routine, and it needs
+# the session before it. No session gets more time than the run has left (scripts/session-time.sh).
+# GitHub cannot loop over jobs, so the rounds of resolve-issue and revise-pr are written out: jobs ending in -2 and -3
+# repeat those of round 1. Change them together; the self-test compares them. scripts/check-policies.sh verifies in CI that permissions equal
+# policies/<role>.yml and that each routine calls the roles of contracts/routines.yml in order.
+name: Run routine
 
 on:
   workflow_call:
     inputs:
       role:
-        description: "Role to run: auditor, triager, planner, fixer, tester, reviewer, cleaner, or labels (create the routine labels)"
+        description: "Routine to run: audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs, prune-branches, or labels (create the routine labels). The role names of v3 also work."
         required: true
         type: string
-      kit_version:
-        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v3."
+      number:
+        description: "Issue or pull request to run it for. Empty = the routine picks its own work."
         required: false
         type: string
-        default: v3
+        default: ""
+      kit_version:
+        description: "Tag or branch of repo-routines to load roles from. Only needed when `uses:` pins something other than @v4."
+        required: false
+        type: string
+        default: v4
       kit_repository:
         description: "Where the kit lives"
         required: false
@@ -34,7 +43,7 @@ on:
         description: "From `claude setup-token`. Not needed on a self-hosted runner where claude is signed in."
         required: false
       ROUTINES_GH_TOKEN:
-        description: "Optional fine-grained PAT for this repo. Needed for the fixer so its PRs trigger CI."
+        description: "Optional fine-grained PAT for this repo. Delivery pushes and opens pull requests with it, so that they trigger CI. No session gets it."
         required: false
       PRIVATE_PACKAGES_TOKEN:
         description: "Optional GitHub token used by Composer/npm to install private packages"
@@ -44,31 +53,23 @@ on:
         required: false
 
 jobs:
-  check-role:
+  start:
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    permissions: {}
-    steps:
-      - name: Reject unknown roles
-        env:
-          ROLE: ${{ inputs.role }}
-        run: |
-          case "$ROLE" in
-            auditor|triager|planner|fixer|tester|reviewer|cleaner|labels) echo "Role: $ROLE" ;;
-            *) echo "::error::Unknown role '$ROLE'"; exit 1 ;;
-          esac
-
-  auditor:
-    needs: check-role
-    if: inputs.role == 'auditor'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 45
+    timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
+    outputs:
+      routine: ${{ steps.start.outputs.routine }}
+      number: ${{ steps.start.outputs.number }}
+      deadline: ${{ steps.start.outputs.deadline }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          sparse-checkout: |
+            .routines/config.yml
+            .routines/overrides/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/checkout@v5
         with:
           repository: ${{ inputs.kit_repository }}
@@ -76,16 +77,17 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
-        with:
-          role: auditor
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Decide which routine runs
+        id: start
+        env:
+          REQUESTED: ${{ inputs.role }}
+          NUMBER: ${{ inputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/start-run.sh"
 
   labels:
-    needs: check-role
-    if: inputs.role == 'labels'
+    needs: start
+    if: needs.start.outputs.routine == 'labels'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 10
     permissions:
@@ -111,11 +113,11 @@ jobs:
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-labels.sh"
 
-  triager:
-    needs: check-role
-    if: inputs.role == 'triager'
+  auditor:
+    needs: start
+    if: needs.start.outputs.routine == 'audit-codebase'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 80
+    timeout-minutes: 55
     permissions:
       contents: read
       issues: write
@@ -130,18 +132,211 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
       - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
-          role: triager
+          role: auditor
+          minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  planner:
-    needs: check-role
-    if: inputs.role == 'planner'
+  triager:
+    needs: start
+    if: needs.start.outputs.routine == 'triage-issues'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 30
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: triager
+          number: ${{ needs.start.outputs.number }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  # Not a session: a script links the blockers that a text names, and keeps the label for blocked
+  # issues in step with GitHub's blocking links. Also runs when the triager's session failed.
+  sync-blocked:
+    needs: [start, triager]
+    if: ${{ !cancelled() && needs.start.outputs.routine == 'triage-issues' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Link blockers and mirror them in the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/sync-blocked.sh"
+
+  # resolve-issue and revise-pr start here. Not a session. For revise-pr a script finds the pull request that needs
+  # work, and round 1 goes on with that one. For resolve-issue a script releases what crashed runs left claimed, and finds an
+  # unfinished pull request. Then the run takes no new issue, but goes on with that one: at the tester (step
+  # judge) or at round 2 (step implement). Two rounds are enough there: a rejected pull request has used one.
+  resume:
+    needs: start
+    if: needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      pr: ${{ steps.resume.outputs.pr || steps.revise.outputs.pr }}
+      issue: ${{ steps.resume.outputs.issue }}
+      step: ${{ steps.resume.outputs.step }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Clean up after a crash and find unfinished work
+        id: resume
+        if: needs.start.outputs.routine == 'resolve-issue'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/resume.sh"
+      - name: Find the pull request that needs work
+        id: revise
+        if: needs.start.outputs.routine == 'revise-pr'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pick-pr.sh"
+
+  # Not a session: scripts run the project's own tests on the base branch. When it is broken, the run works on
+  # the bug about it instead of its normal pick. The step that tests gets no token. A run for a given issue
+  # passes through without a test. A failure in this job stops the run, also when the project cannot be
+  # installed: no session could work on it then.
+  base:
+    needs: [start, resume]
+    if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      bug: ${{ steps.report.outputs.bug }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      # As for the implementer, who needs the same tools.
+      - name: Read project config
+        id: cfg
+        env:
+          ROLE: implementer
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/read-config.sh"
+      - name: Check out the base branch, if it is to be tested
+        id: prepare
+        env:
+          NUMBER: ${{ needs.start.outputs.number }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/prepare-base.sh"
+      - name: Set up the project
+        if: steps.prepare.outputs.check == 'true'
+        timeout-minutes: ${{ fromJSON(steps.prepare.outputs.minutes) }}
+        uses: ./.routines-kit/.github/actions/setup-project
+        with:
+          php: ${{ steps.cfg.outputs.php }}
+          php_extensions: ${{ steps.cfg.outputs.php_extensions }}
+          node: ${{ steps.cfg.outputs.node }}
+          install: "true"
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Test the base branch
+        id: test
+        if: steps.prepare.outputs.check == 'true'
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/test-base.sh"
+      - name: Open or find the bug about it
+        id: report
+        if: steps.test.outputs.state == 'broken'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/report-base.sh"
+
+  # Its tester and reviewer are the jobs below, shared with vet-prs.
+  planner:
+    needs: [start, resume, base]
+    if: needs.start.outputs.routine == 'resolve-issue' && needs.resume.outputs.pr == ''
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
     permissions:
       contents: read
       issues: write
@@ -157,26 +352,155 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
       - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: planner
+          number: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
+          minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  fixer:
-    needs: check-role
-    if: inputs.role == 'fixer'
+  # Not a session: scripts pick the issue. The pick reads only GitHub's blocking links, so the blockers
+  # the planner just named must become links first. A failure before this job or in it stops the run: no
+  # pick is better than a wrong one.
+  pick:
+    needs: [start, base, planner]
+    if: needs.start.outputs.routine == 'resolve-issue'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 90
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      issue: ${{ steps.pick.outputs.issue }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Link blockers and mirror them in the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/sync-blocked.sh"
+      - name: Pick the issue
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          BUG: ${{ needs.base.outputs.bug }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pick-issue.sh"
+
+  # The implementer cannot push: this job's token only reads the code. Kit scripts claim the issue before
+  # the session and hand over its commits after it. The session stops before the job does, so that there
+  # is always time left for that. In revise-pr there is no issue to claim: it goes on with the pull request.
+  implementer:
+    needs: [start, resume, planner, pick]
+    if: ${{ !cancelled() && ((needs.start.outputs.routine == 'resolve-issue' && needs.pick.result == 'success' && needs.pick.outputs.issue != '') || (needs.start.outputs.routine == 'revise-pr' && needs.resume.result == 'success' && needs.resume.outputs.pr != '')) }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    outputs:
+      branch: ${{ steps.branch.outputs.branch }}
+      tip: ${{ steps.branch.outputs.tip }}
+      packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Claim the issue and make its branch, or go on with the pull request
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue }}
+          PR: ${{ needs.resume.outputs.pr }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/claim-issue.sh"
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          LIMIT: 45
+          STARTS_ROUND: "true"
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: implementer
+          number: ${{ needs.pick.outputs.issue }}
+          pull_request: ${{ needs.resume.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Pack the session's work
+        id: pack
+        if: ${{ always() && steps.branch.outputs.branch != '' }}
+        env:
+          BRANCH: ${{ steps.branch.outputs.branch }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pack-work.sh"
+      - name: Hand it over to delivery
+        if: ${{ always() && steps.pack.outputs.packed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: implementer-work
+          path: .routines-out/
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1
+
+  # Not a session: a script pushes the implementer's commits and opens the pull request, or releases the
+  # claim. A job of its own on GitHub's machines, so that nothing the session left behind can reach the
+  # token that pushes. Runs whatever happened to the session, also when the run was cancelled.
+  deliver:
+    needs: [start, resume, pick, implementer]
+    if: ${{ always() && ((needs.start.outputs.routine == 'resolve-issue' && needs.pick.outputs.issue != '') || (needs.start.outputs.routine == 'revise-pr' && needs.resume.outputs.pr != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
       pull-requests: write
-      checks: read
+    outputs:
+      pr: ${{ steps.deliver.outputs.pr }}
     steps:
-      # Pushes made with the built-in token do not trigger other workflows (CI),
-      # so the fixer prefers ROUTINES_GH_TOKEN when the project provides it.
+      # Pushes made with the built-in token do not start other workflows, such as CI.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -188,23 +512,39 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
-      - uses: ./.routines-kit/.github/actions/run-role
+      - name: Take over the session's work
+        if: needs.implementer.outputs.packed == 'true'
+        uses: actions/download-artifact@v5
         with:
-          role: fixer
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          gh_token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
-          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+          name: implementer-work
+          path: .routines-out
+      - name: Deliver the implementer's work
+        id: deliver
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue }}
+          PR: ${{ needs.resume.outputs.pr }}
+          BRANCH: ${{ needs.implementer.outputs.branch }}
+          MINUTES: ${{ needs.implementer.outputs.minutes }}
+          TIP: ${{ needs.implementer.outputs.tip }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/deliver.sh"
 
+  # vet-prs, and resolve-issue and revise-pr once there is something to judge, also when the implementer's session failed.
+  # The reviewer also judges when the tester rejected the pull request or its session failed.
   tester:
-    needs: check-role
-    if: inputs.role == 'tester'
+    needs: [start, resume, implementer, deliver]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || ((needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge'))) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 60
+    timeout-minutes: 55
     permissions:
       contents: read
       issues: read
       pull-requests: write
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -216,18 +556,28 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
       - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: tester
+          number: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr || needs.start.outputs.number }}
+          minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
   reviewer:
-    needs: check-role
-    if: inputs.role == 'reviewer'
+    needs: [start, resume, implementer, deliver, tester]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || ((needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge'))) }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 45
+    timeout-minutes: 55
     permissions:
       contents: read
       issues: read
@@ -243,18 +593,646 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
       - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: reviewer
+          number: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr || needs.start.outputs.number }}
+          minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
 
-  cleaner:
-    needs: check-role
-    if: inputs.role == 'cleaner'
+  # Not a session: waits for CI of the pull request, because failing CI rejects it too. Always
+  # on GitHub's machines: a self-hosted machine runs one job at a time, and CI may need that same one.
+  ci:
+    needs: [start, resume, implementer, deliver, tester, reviewer]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/wait-for-ci.sh"
+
+  # Not a session: a script decides if the implementer goes on, the run stops or the owner is asked.
+  next:
+    needs: [start, resume, deliver, tester, reviewer, ci]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.deliver.outputs.pr != '' || needs.resume.outputs.step == 'judge') }}
     runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 20
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      step: ${{ steps.next.outputs.step }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Next round, stop or ask
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/next-step.sh"
+
+  # Round 2: only when round 1, or a round of an earlier run, was rejected and there is time. The implementer gets the findings and goes on
+  # with the same pull request. Without new commits nothing is judged again, and the run stops.
+  implementer-2:
+    needs: [start, resume, pick, deliver, reviewer, next]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.next.outputs.step == 'round' || needs.resume.outputs.step == 'implement') }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    outputs:
+      branch: ${{ steps.branch.outputs.branch }}
+      tip: ${{ steps.branch.outputs.tip }}
+      packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Go on with the branch of the pull request
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/continue-branch.sh"
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          LIMIT: 45
+          STARTS_ROUND: "true"
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: implementer
+          number: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          pull_request: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Pack the session's work
+        id: pack
+        if: ${{ always() && steps.branch.outputs.branch != '' }}
+        env:
+          BRANCH: ${{ steps.branch.outputs.branch }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pack-work.sh"
+      - name: Hand it over to delivery
+        if: ${{ always() && steps.pack.outputs.packed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: implementer-work-2
+          path: .routines-out/
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1
+
+  deliver-2:
+    needs: [start, resume, pick, deliver, next, implementer-2]
+    if: ${{ always() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && (needs.next.outputs.step == 'round' || needs.resume.outputs.step == 'implement') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.deliver.outputs.pr }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Take over the session's work
+        if: needs.implementer-2.outputs.packed == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: implementer-work-2
+          path: .routines-out
+      - name: Deliver the implementer's work
+        id: deliver
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          BRANCH: ${{ needs.implementer-2.outputs.branch }}
+          MINUTES: ${{ needs.implementer-2.outputs.minutes }}
+          TIP: ${{ needs.implementer-2.outputs.tip }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/deliver.sh"
+
+  tester-2:
+    needs: [start, implementer-2, deliver-2]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-2.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: tester
+          number: ${{ needs.deliver-2.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  reviewer-2:
+    needs: [start, implementer-2, deliver-2, tester-2]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-2.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: reviewer
+          number: ${{ needs.deliver-2.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  ci-2:
+    needs: [start, implementer-2, deliver-2, tester-2, reviewer-2]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-2.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver-2.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/wait-for-ci.sh"
+
+  next-2:
+    needs: [start, deliver-2, tester-2, reviewer-2, ci-2]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-2.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      step: ${{ steps.next.outputs.step }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Next round, stop or ask
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver-2.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/next-step.sh"
+
+  # Round 3, the last one.
+  implementer-3:
+    needs: [start, resume, pick, deliver, reviewer-2, next-2]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.next-2.outputs.step == 'round' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    outputs:
+      branch: ${{ steps.branch.outputs.branch }}
+      tip: ${{ steps.branch.outputs.tip }}
+      packed: ${{ steps.pack.outputs.packed }}
+      minutes: ${{ steps.time.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Go on with the branch of the pull request
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/continue-branch.sh"
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          LIMIT: 45
+          STARTS_ROUND: "true"
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: implementer
+          number: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          pull_request: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+      - name: Pack the session's work
+        id: pack
+        if: ${{ always() && steps.branch.outputs.branch != '' }}
+        env:
+          BRANCH: ${{ steps.branch.outputs.branch }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/pack-work.sh"
+      - name: Hand it over to delivery
+        if: ${{ always() && steps.pack.outputs.packed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: implementer-work-3
+          path: .routines-out/
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1
+
+  deliver-3:
+    needs: [start, resume, pick, deliver, next-2, implementer-3]
+    if: ${{ always() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.next-2.outputs.step == 'round' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.deliver.outputs.pr }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Take over the session's work
+        if: needs.implementer-3.outputs.packed == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: implementer-work-3
+          path: .routines-out
+      - name: Deliver the implementer's work
+        id: deliver
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.ROUTINES_GH_TOKEN || github.token }}
+          NUMBER: ${{ needs.pick.outputs.issue || needs.resume.outputs.issue }}
+          PR: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
+          BRANCH: ${{ needs.implementer-3.outputs.branch }}
+          MINUTES: ${{ needs.implementer-3.outputs.minutes }}
+          TIP: ${{ needs.implementer-3.outputs.tip }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/deliver.sh"
+
+  tester-3:
+    needs: [start, implementer-3, deliver-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-3.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: tester
+          number: ${{ needs.deliver-3.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  reviewer-3:
+    needs: [start, implementer-3, deliver-3, tester-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-3.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
+      - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
+        with:
+          role: reviewer
+          number: ${{ needs.deliver-3.outputs.pr }}
+          minutes: ${{ steps.time.outputs.minutes }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          gh_token: ${{ github.token }}
+          private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
+
+  ci-3:
+    needs: [start, implementer-3, deliver-3, tester-3, reviewer-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-3.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver-3.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/wait-for-ci.sh"
+
+  next-3:
+    needs: [start, deliver-3, tester-3, reviewer-3, ci-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') && needs.deliver-3.outputs.pr != '' }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      step: ${{ steps.next.outputs.step }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Next round, stop or ask
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.deliver-3.outputs.pr }}
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          LAST_ROUND: "true"
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/next-step.sh"
+
+  # Not a session: a script, not Claude, decides which pull requests are finished. After the last round
+  # that ran: next-3 is skipped only once it is clear that it will not run. Also runs when a
+  # session failed, so that the label does not stay on what is no longer finished, and when there was nothing
+  # to do, because an earlier run may have crashed just before this job.
+  ready-to-merge:
+    needs: [start, deliver, tester, reviewer, ci, next-3]
+    if: ${{ !cancelled() && (needs.start.outputs.routine == 'vet-prs' || needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr') }}
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .routines/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.kit_repository }}
+          ref: ${{ inputs.kit_version }}
+          path: .routines-kit
+          token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Set or remove ready-to-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/ready-to-merge.sh"
+
+  cleaner:
+    needs: start
+    if: needs.start.outputs.routine == 'prune-branches'
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    timeout-minutes: 55
     permissions:
       contents: write
       pull-requests: read
@@ -269,9 +1247,18 @@ jobs:
           path: .routines-kit
           token: ${{ secrets.ROUTINES_READ_TOKEN || github.token }}
           persist-credentials: false
+      - name: See how long the session may take
+        id: time
+        env:
+          DEADLINE: ${{ needs.start.outputs.deadline }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/session-time.sh"
       - uses: ./.routines-kit/.github/actions/run-role
+        if: steps.time.outputs.minutes != '0'
+        timeout-minutes: ${{ fromJSON(steps.time.outputs.minutes) }}
         with:
           role: cleaner
+          minutes: ${{ steps.time.outputs.minutes }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}

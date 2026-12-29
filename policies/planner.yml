@@ -1,7 +1,7 @@
 role: planner
-summary: Sizes verified issues, records blockers, and moves the next few into Todo within the WIP limit. Never touches code.
+summary: Sizes ready issues that have no size and records what blocks them. A script picks the issue. Never touches code.
 
-github:                     # must match the planner job in run-role.yml
+github:                     # must match every planner session in run-role.yml
   contents: read
   issues: write
   pull-requests: read
@@ -27,8 +27,11 @@ claude:
     - Bash(git push *)
     - Bash(git commit *)
     - Bash(gh issue close *)
+    - Bash(gh pr merge *)
+    - Bash(gh pr close *)
+    - Bash(gh pr review *)
     - Bash(gh api *)
 
 limits:
   max_items: 10
-may_set_labels: [size_s, size_m, size_l, blocked, todo, human]
+may_set_labels: [size_s, size_m, size_l, needs_decision]

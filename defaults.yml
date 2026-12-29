@@ -4,7 +4,7 @@
 repo: ""                      # filled from GITHUB_REPOSITORY at runtime when empty
 base_branch: main
 protected_branches: [main]
-branch_prefix: claude/        # the only branches routines may push or delete
+branch_prefix: claude/        # new branches of routines; the only ones they may delete. revise-pr also pushes to the branch of an open pull request
 pr_title_prefix: "Routine fix"
 runner: ""                    # "" = GitHub's own machines (ubuntu-latest); e.g. home-cloud = your self-hosted runner label
 
@@ -18,20 +18,26 @@ commands:                     # each must be ONE command (no && chains) except i
   prepare: ""                 # run by the engine after install
   test: ""
   test_js: ""
-  build: ""                   # ONE command that builds the assets (e.g. npm run build); triager, tester and fixer
-  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); triager, tester and fixer
+  build: ""                   # ONE command that builds the assets (e.g. npm run build); triager, tester and implementer
+  browser: ""                 # ONE command that runs browser tests (e.g. npx playwright test); triager, tester and implementer
   static: ""
   audit: ""
+
+ci:
+  required_checks: []         # names as GitHub shows them, e.g. ["ci/circleci: check"]: a pull request without a result of each is not finished. Set it when CI does not run in GitHub Actions
 
 labels:                       # role vocabulary -> label names in this repo
   needs_triage: needs-triage
   needs_info: needs-info
-  verified: verified
-  todo: todo
+  ready: ready                # triage is finished, whether you or the triager finished it
+  shortlist: shortlist        # optional: ready issues you want picked first; "" = no shortlist
   in_progress: in-progress
   blocked: blocked
-  human: needs-decision       # waits for your decision (was needs-human)
+  needs_decision: needs-decision    # a question waits for you
+  ready_for_human: ready-for-human  # a human does this work; every role skips it
+  ready_to_merge: ready-to-merge    # a finished pull request; set only by a kit script
   wontfix: wontfix
+  planning_map: "wayfinder:map"     # an issue that only plans other issues; never picked. Not created by the label sync
   size_s: "size:S"
   size_m: "size:M"
   size_l: "size:L"
@@ -47,12 +53,19 @@ labels:                       # role vocabulary -> label names in this repo
 
 limits:                       # a project may lower these; roles never exceed policy limits
   items_per_run: 5
-  todo_wip: 3
   auditor_new_issues: 10      # most new issues per auditor run, however many are already open
   triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
   stale_branch_days: 14
 
-roles_enabled: [auditor, triager, planner, fixer, tester, reviewer, cleaner]
+# When this project's scheduled runs happen. A run that starts inside the window ends by its end, also
+# after a late start. Any other run may take 150 minutes. Both times "" = no window.
+time_window:
+  start: ""                   # e.g. "01:00"
+  end: ""                     # e.g. "05:00"; may be after midnight
+  timezone: UTC               # e.g. Europe/Berlin
+
+# The routines this project uses. Starting any other one ends without changes.
+routines_enabled: [audit-codebase, triage-issues, resolve-issue, revise-pr, vet-prs, prune-branches]
 
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
@@ -60,10 +73,10 @@ cleaner:
 # Model per role, all in one place. A project overrides one role with e.g. models: { planner: sonnet }.
 # Allowed: haiku, sonnet, opus. Turn limits and tools stay in policies/<role>.yml.
 models:
-  auditor: sonnet
+  auditor: opus
   triager: sonnet
   planner: haiku
-  fixer: sonnet
+  implementer: sonnet
   tester: sonnet
   reviewer: sonnet
   cleaner: haiku

@@ -1,10 +1,10 @@
-role: fixer
-summary: Takes one Todo issue (or one PR with open feedback) and commits one focused change. The only role that writes code. It never pushes; a kit step after the run pushes the branch and opens the PR.
+role: implementer
+summary: Resolves the one issue, or brings on the one pull request, it is given and commits one focused change. The only role that writes code. It never pushes; a kit step after the session pushes the branch, opens the PR and posts answers to the owner.
 
-github:                     # must match the fixer job in run-role.yml
-  contents: write
+github:                     # must match every implementer session in run-role.yml
+  contents: read            # cannot push: the delivery job has the token that can
   issues: write
-  pull-requests: write
+  pull-requests: read
   checks: read
 
 runtime:
@@ -18,7 +18,7 @@ claude:
     - Write
     - Grep
     - Glob
-    - Agent                                  # optional implementer sub-agent
+    - Agent                                  # optional sub-agent
     - Bash(git status)
     - Bash(git diff *)
     - Bash(git log *)
@@ -28,6 +28,9 @@ claude:
     - Bash(git checkout *)
     - Bash(git add *)
     - Bash(git commit *)
+    - Bash(git merge origin/{{base_branch}})  # the only way to solve conflicts; never a rebase
+    - Bash(git merge --no-edit origin/{{base_branch}})
+    - Bash(git merge --abort)
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
     - Bash({{commands.static}} *)
@@ -35,21 +38,19 @@ claude:
     - Bash({{commands.browser}} *)
     - Bash(gh issue list *)
     - Bash(gh issue view *)
-    - Bash(gh issue edit *)
-    - Bash(gh issue comment *)
     - Bash(gh pr list *)
     - Bash(gh pr view *)
     - Bash(gh pr diff *)
     - Bash(gh pr checks *)
-    - Bash(gh pr comment *)
-    - Bash(gh pr edit *)
     - Skill(tdd)              # installed on the host, see contracts/skills.yml
     - Skill(diagnosing-bugs)
     - Skill(pr)
   disallowed_tools:
-    - Bash(git push *)                       # the kit pushes and opens the PR after the run (scripts/deliver.sh)
+    - Bash(git push *)                       # the kit pushes and opens the PR after the session (scripts/deliver.sh)
     - Bash(gh pr create *)
     - Bash(git reset --hard *)
+    - Bash(git rebase *)
+    - Bash(git pull *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)
     - Bash(gh pr review *)
@@ -57,5 +58,5 @@ claude:
     - Bash(gh api *)
 
 limits:
-  max_items: 1               # one issue or one PR per run
-may_set_labels: [in_progress, todo, human]
+  max_items: 1               # one issue or pull request per session
+may_set_labels: []         # kit scripts claim the issue, release it and ask the owner

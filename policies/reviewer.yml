@@ -1,7 +1,7 @@
 role: reviewer
 summary: Reviews each open PR's diff against its target branch for correctness, security, scope and project rules, and labels the PR. Never pushes.
 
-github:                     # must match the reviewer job in run-role.yml
+github:                     # must match every reviewer session in run-role.yml
   contents: read
   issues: read
   pull-requests: write
@@ -35,6 +35,7 @@ claude:
     - Bash(git push *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)
+    - Bash(gh issue close *)
     - Bash(gh pr review * --approve *)
     - Bash(gh api *)
 
