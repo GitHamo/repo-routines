@@ -227,6 +227,6 @@ workflow="$KIT/.github/workflows/run-role.yml"
 jobs() { yq -o=json -I0 ".jobs.$1" "$workflow" | jq -r "$2"; }
 check "a script picks the pull request before any session" '[ "$(jobs implementer ".needs | index(\"resume\") != null")" = true ] && has "needs.resume.outputs.pr != '"''"'" "$(jobs implementer .if)" && has pick-pr.sh "$(jobs resume "[.steps[].run // \"\"] | join(\" \")")"'
 check "a failed pick starts no session" 'has "needs.resume.result == '"'success'"'" "$(jobs implementer .if)" && has "needs.pick.result == '"'success'"'" "$(jobs implementer .if)"'
-check "every delivery learns where its session started" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq -c "[\"\", \"-2\", \"-3\"] | map(. as \$n | \$j[\"deliver\" + \$n].steps[-1].env.TIP == \"\${{ needs.implementer\" + \$n + \".outputs.tip }}\")" --argjson j "$(yq -o=json -I0 .jobs "$workflow")")" = "[true,true,true]" ]'
+check "every delivery learns where its session started" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq -c ". as \$j | [\"\", \"-2\", \"-3\"] | map(. as \$n | \$j[\"deliver\" + \$n].steps[-1].env.TIP == \"\${{ needs.implementer\" + \$n + \".outputs.tip }}\")")" = "[true,true,true]" ]'
 check "conflicts that are left lead to a further round" '[ "$(yq "[.jobs.next, .jobs.next-2] | map(.steps[-1].env.CONFLICTS == \"\${{ needs.start.outputs.routine == '"'revise-pr'"' }}\") | all" "$workflow")" = true ]'
 check "it ends with the same labelling" 'has "revise-pr" "$(jobs ready-to-merge .if)"'
