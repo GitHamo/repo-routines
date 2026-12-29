@@ -21,7 +21,7 @@ You start or schedule a **routine**. It calls one or more roles in a fixed order
 | `audit-codebase` | auditor | |
 | `triage-issues` | triager | one issue |
 | `resolve-issue` | planner, implementer, tester, reviewer | one issue |
-| `revise-pr` (not built yet) | implementer, tester, reviewer | one pull request |
+| `revise-pr` | implementer, tester, reviewer | one pull request |
 | `vet-prs` | tester, reviewer | one pull request |
 | `prune-branches` | cleaner | |
 
@@ -88,6 +88,23 @@ out (`scripts/resume.sh`), and takes a new issue only when there is nothing. A r
 - An issue that was claimed but never got a pull request is released and can be picked again. Each such crash
   leaves a comment on the issue. After two it gets `needs-decision`; a comment by you starts the count again.
   A claim that you made yourself, by setting `in-progress`, stays.
+
+`revise-pr` brings one open pull request to a finished state, whoever made its branch. `scripts/pick-pr.sh` takes the
+oldest one that needs work, or the one you give: you left a comment without an answer, it has conflicts, its CI fails
+because of the change, or the tester or the reviewer rejected its latest commit. Then the implementer, the tester and the
+reviewer work on it in the same rounds as in `resolve-issue`.
+
+- Every comment by you gets one answer that says what changed, or why not: comments, reviews with text and comments on a
+  line. As above, "you" is also any member of the organization. The implementer writes the answers, and
+  `scripts/deliver.sh` posts them after it pushed the commits.
+- Conflicts are solved by merging the base branch in, never by rebasing.
+- Left alone: drafts, pull requests into other branches, from `release/*`, `hotfix/*`, Dependabot, forks or a protected
+  branch, and those with `needs-decision`. When you comment after that label was set, the next run goes on and removes it.
+  Make your pull request a draft while you work on it, and no routine pushes to it.
+- `scripts/deliver.sh` checks all of this again just before it pushes, and never forces. When someone changed the branch while
+  the session worked, nothing is pushed, their commits stay, and the run fails and says so.
+- Each run leaves a short comment that says why it took the pull request. When two runs brought no new commits, it gets `needs-decision`.
+- A pull request without a verdict on its latest commit is the work of `vet-prs`, not of this routine.
 
 Before it picks an issue, a run tests the newest base branch with your `commands.test` and `commands.test_js`, whatever CI
 says. A command that fails runs once more. After two failures in a row a script opens one ready bug with the end of the
@@ -266,7 +283,7 @@ GitHub access, change `policies/<role>.yml` and its sessions in `run-role.yml` t
 - GitHub's scheduled runs can start late at busy times, and in public repos they switch off after
   60 days without activity. Routines work from GitHub state, so a late run just finds its input later.
 - The implementer never pushes itself: its token can only read the code. `scripts/deliver.sh` runs in the next
-  job, pushes its branch (only under `branch_prefix`, never forced) and opens the PR from `.routines-out/pr.md`. No
+  job, pushes its branch, never forced: a new one under `branch_prefix`, or the branch of the open pull request it works on. It opens a new PR from `.routines-out/pr.md`. No
   session gets `ROUTINES_GH_TOKEN`. That also keeps the implementer working where `git push` needs an approval nobody can give.
 - Pushes made with the built-in Actions token don't start other workflows, so the implementer's PRs only
   trigger CI when the project sets `ROUTINES_GH_TOKEN`.

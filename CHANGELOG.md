@@ -7,11 +7,10 @@ replacement when a project still uses an old name in `models:`, `labels:`, `limi
 or `.routines/overrides/`.
 
 - You start a **routine** instead of a role. The input `role` keeps its name and takes `audit-codebase`,
-  `triage-issues`, `resolve-issue`, `vet-prs` or `prune-branches`; `revise-pr` is known but not built
-  yet, and stops with an error. The v3 role names still start the matching routine, and `planner`
+  `triage-issues`, `resolve-issue`, `revise-pr`, `vet-prs` or `prune-branches`. The v3 role names still start the matching routine, and `planner`
   ends successfully without doing anything.
 - New optional input `number`: `triage-issues` and `resolve-issue` can be started for one given issue,
-  `vet-prs` for one given pull request.
+  `vet-prs` and `revise-pr` for one given pull request.
 - `roles_enabled` is replaced by `routines_enabled`, a list of routines (default: all). A config that
   still sets the old one stops the run.
 - Every session is its own job, limited to 55 minutes (the triager had 80, the auditor 45, the cleaner 20).
@@ -51,6 +50,12 @@ or `.routines/overrides/`.
   it gets `needs-decision`. A run stopped by the Claude usage limit is a crash too.
 - `resolve-issue` tests the base branch with the project's own commands before it picks an issue. When a command
   fails twice in a row, it opens one ready bug with the output, or reuses the open one, and works on that first.
+- **Routines may now push to branches made by humans** (`docs/adr/0002-routines-push-to-human-branches.md`). `revise-pr` takes the oldest open pull request
+  with an unanswered comment by the owner, conflicts, failing CI or a rejected verdict, whoever made its branch, and
+  brings it to finished in up to three rounds. It answers every comment by the owner, and solves conflicts by merging the
+  base branch in. Drafts, pull requests into other branches, `release/*`, `hotfix/*`, Dependabot, forks and protected
+  branches are left alone; delivery refuses them too, never forces, and pushes nothing when someone changed the branch
+  meanwhile. To keep it off, leave `revise-pr` out of `routines_enabled`. Routines still delete only branches under `branch_prefix`.
 - New setting `time_window` (`start`, `end`, `timezone`): a run that starts inside it ends by its end. Any
   other run may take 150 minutes. A round starts only with 25 minutes left, and no session gets more time
   than the run has left. A self-hosted machine needs time zone data for a `timezone` other than UTC.

@@ -67,11 +67,12 @@ NUMBER="$pr" step next-step.sh
 check "a further round follows" '[ "$(result step)" = round ]'
 git -C "$project" fetch --quiet origin
 PR="$pr" step continue-branch.sh
+tip="$(result tip)"
 NUMBER="$pr" run_kit findings.sh
 check "with the findings" '[ "$status" = 0 ] && grep -qF "### From tester" <<<"$output" && grep -qF "### From next-step" <<<"$output"'
 commit_on "$branch" "Fix the rest"
 BRANCH="$branch" step pack-work.sh
-NUMBER="$issue" PR="$pr" BRANCH="$branch" step deliver.sh
+NUMBER="$issue" PR="$pr" TIP="$tip" BRANCH="$branch" step deliver.sh
 pr="$(result pr)"
 check "the same pull request gets the new commits" '[ "$pr" = "$first" ] && [ "$(gh pr list --state all --json number --jq length)" = 1 ]'
 gh pr edit "$pr" --remove-label "test:failed" > /dev/null
@@ -108,4 +109,4 @@ check "every round checks its time again when its machine is there" '[ "$(yq -o=
 check "only the last round knows that none follows" '[ "$(yq "[.jobs[].steps[] | select(.env.LAST_ROUND)] | length" "$workflow")" = 1 ] && [ "$(jobs next-3 ".steps[-1].env.LAST_ROUND")" = true ]'
 check "a further round knows its pull request" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[\"implementer-2\", \"implementer-3\"].steps[] | select(.uses // \"\" | endswith(\"/run-role\")) | .with.pull_request == \"\${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}\"] == [true, true]")" = true ]'
 check "the final decision waits for the last round" '[ "$(jobs ready-to-merge ".needs | index(\"next-3\") != null")" = true ]'
-check "every script that needs the end of the run gets it" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[].steps[] | select(.run // \"\" | test(\"(session-time|resume|pick-issue|wait-for-ci|next-step)\\\\.sh\")) | .env.DEADLINE == \"\${{ needs.start.outputs.deadline }}\"] | (length > 15) and all")" = true ]'
+check "every script that needs the end of the run gets it" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq "[.[].steps[] | select(.run // \"\" | test(\"(session-time|resume|pick-pr|pick-issue|wait-for-ci|next-step)\\\\.sh\")) | .env.DEADLINE == \"\${{ needs.start.outputs.deadline }}\"] | (length > 15) and all")" = true ]'

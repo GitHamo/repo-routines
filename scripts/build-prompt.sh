@@ -3,8 +3,8 @@
 #   run facts -> policy (hard limits) -> contracts -> role -> effective config -> project docs -> project overrides
 # Project text comes last so it can add detail, but the policy section says it can never loosen limits.
 # NUMBER (optional): the issue or pull request this session is for: given by the owner, or picked by a script.
-# PULL_REQUEST (optional): the implementer's further round on this pull request; FINDINGS_FILE then has
-# what scripts/findings.sh found.
+# PULL_REQUEST (optional): the pull request the implementer goes on with: with NUMBER a further round for that
+# issue, without it a run of revise-pr. FINDINGS_FILE then has what scripts/findings.sh found.
 # MINUTES (optional): how long the session may take.
 # PULL_REQUESTS (optional): "12@SHA 15@SHA", what scripts/prs-to-vet.sh chose; replaces NUMBER.
 set -euo pipefail
@@ -47,9 +47,13 @@ EOF
 fi
 
 if [ -n "${PULL_REQUEST:-}" ]; then
-  printf '\nThis is a further round: pull request **#%s** for it was rejected. See "Further rounds" in your role.\n' "$PULL_REQUEST"
+  if [ -n "${NUMBER:-}" ]; then
+    printf '\nThis is a further round: pull request **#%s** for it was rejected. See "Further rounds" in your role.\n' "$PULL_REQUEST"
+  else
+    printf '\nThis session is for one given pull request that needs work: **#%s**. Work on #%s only. See "Further rounds" and "Pull requests without a given issue" in your role.\n' "$PULL_REQUEST" "$PULL_REQUEST"
+  fi
   section "Findings on #$PULL_REQUEST"
-  echo "What the tester and the reviewer wrote about the latest commit, and why the round was rejected."
+  echo "Why it needs work: what the tester and the reviewer wrote about the latest commit, what a script found, and the owner's comments that have no answer yet."
   echo
   cat "${FINDINGS_FILE:?FINDINGS_FILE is required with PULL_REQUEST}"
 fi
@@ -80,7 +84,7 @@ while IFS= read -r doc; do
   fi
 done < <(yq -r '(.docs // [])[]' "$cfg")
 
-override=".routines/overrides/${ROLE}.md"
+override="${PROJECT_OVERRIDES:-.routines/overrides}/${ROLE}.md"
 if [ -f "$override" ]; then
   section "Project rules for ${ROLE}"
   cat "$override"

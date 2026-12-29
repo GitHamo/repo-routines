@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Prints why pull request NUMBER was rejected, for the implementer's next round: the newest comment or
-# review of the tester, of the reviewer and of scripts/next-step.sh (which names failed CI) about the latest
-# commit. Only what was written with the job's own token counts: anyone can write a marker.
-# Fails when there is none. Needs KIT and a GH_TOKEN with pull-requests: read. Changes nothing.
+# Prints why pull request NUMBER needs work, for the implementer's session: the newest comment or review of the
+# tester, of the reviewer, of scripts/next-step.sh (which names failed CI) and of the script that took the pull
+# request (which names conflicts) about the latest commit; then the owner's comments without an answer. Only what
+# was written with the job's own token counts as a finding: anyone can write a marker.
+# Fails when there is nothing. Needs KIT and a GH_TOKEN with pull-requests: read. Changes nothing.
 set -euo pipefail
 : "${KIT:?KIT is required}" "${NUMBER:?NUMBER is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -15,7 +16,7 @@ comments="$(gh api --paginate "repos/$repo/issues/$NUMBER/comments?per_page=100"
 reviews="$(gh api --paginate "repos/$repo/pulls/$NUMBER/reviews?per_page=100" --jq "$written")"
 
 found=false
-for who in tester reviewer next-step; do
+for who in tester reviewer next-step resume-implement; do
   body="$(jq -rs --arg sha "$sha" '
     map(select([.body | split("\n")[] | scan("'"$(marker_line "$who" "$NUMBER")"'")[0]] | any(.[]; . as $rev | $sha | startswith($rev))))
     | sort_by(.at) | last | .body // ""' <<<"$comments"$'\n'"$reviews" | tr -d '\r')"
@@ -23,4 +24,12 @@ for who in tester reviewer next-step; do
   found=true
   printf '### From %s\n\n%s\n\n' "$who" "$body"
 done
-[ "$found" = true ] || { echo "::error::#$NUMBER has no findings about its latest commit." >&2; exit 1; }
+# Quoted, so that no heading in a comment looks like one of this prompt.
+open="$(unanswered_comments "$NUMBER" | jq -r '.[]
+  | "#### \(.key) (\(.at)\(if .path != "" then ", on a line of \(.path)" else "" end))\n\n\(.body | gsub("\r"; "") | split("\n") | map("> " + .) | join("\n"))\n"' | tr -d '\r')"
+if [ -n "$open" ]; then
+  found=true
+  # shellcheck disable=SC2016  # the backquotes are Markdown
+  printf '### Comments of the owner without an answer\n\nEach needs an answer in `.routines-out/replies/<name>.md`; the name is in its heading.\n\n%s\n' "$open"
+fi
+[ "$found" = true ] || { echo "::error::#$NUMBER has no findings about its latest commit, and no comment of the owner without an answer." >&2; exit 1; }

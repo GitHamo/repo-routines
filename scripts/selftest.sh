@@ -4,7 +4,7 @@
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
 #        fake-github, labels, time, claim, delivery, vet-prs, ci, rounds, further-rounds,
-#        ready-to-merge, blocked, pick, base, resume, resolve, template. Default: all.
+#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, template. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -18,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume resolve template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve template " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -164,6 +164,10 @@ if wanted pick; then source "$KIT/tests/pick.sh"; fi
 if wanted base; then source "$KIT/tests/base.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/resume.sh
 if wanted resume; then source "$KIT/tests/resume.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/pick-pr.sh
+if wanted pick-pr; then source "$KIT/tests/pick-pr.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/revise.sh
+if wanted revise; then source "$KIT/tests/revise.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/resolve.sh
 if wanted resolve; then source "$KIT/tests/resolve.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/template.sh

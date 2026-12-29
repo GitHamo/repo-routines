@@ -48,6 +48,7 @@ YAML
   first_try="$(remote_sha claude/issue-5)"
   : > "$world/out"
   PR=7 GITHUB_OUTPUT="$world/out" run_kit continue-branch.sh
+  tip="$(result tip)"
 }
 # deliver: packs in the session's checkout and delivers in a fresh one, as the two jobs do.
 deliver() {
@@ -57,7 +58,7 @@ deliver() {
   git clone --quiet "$remote" "$project"
   if grep -qx packed=true "$world/out"; then cp -R "$session_project/.routines-out" "$project/"; fi
   : > "$world/out"
-  NUMBER=5 PR=7 BRANCH=claude/issue-5 GITHUB_OUTPUT="$world/out" run_kit deliver.sh
+  NUMBER=5 PR=7 TIP="$tip" BRANCH=claude/issue-5 GITHUB_OUTPUT="$world/out" run_kit deliver.sh
   project="$session_project"
 }
 still_claimed() { [[ " $(gh issue view 5 --json labels --jq '[.labels[].name] | join(" ")') " == *" in-progress "* ]]; }

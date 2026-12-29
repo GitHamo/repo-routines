@@ -8,9 +8,14 @@
 #     draft. Its text comes from .routines-out/pr.md; without that file the session ended early, and the
 #     text says so.
 #   - otherwise the claim is released.
-# With PR, a further round on that pull request: new commits are only pushed to its branch, giving up asks
-# on the pull request instead of the issue, and the claim stays, because there is a pull request.
-# Pushes only BRANCH, which must be under branch_prefix and not protected, and never forces. When it
+# With PR, a further round on that pull request, or a run of revise-pr: new commits are only pushed to its branch,
+# giving up asks on the pull request instead of the issue, and the claim stays, because there is a pull request.
+# NUMBER is not needed then. Each .routines-out/replies/KEY.md is posted as the answer to the owner's comment KEY
+# (unanswered_comments in scripts/lib.sh), but only after the push, so that no answer names a change that is not there.
+# Pushes only BRANCH and never forces. Without PR it must be under branch_prefix. With PR it must be the branch of
+# that pull request, which must be open, no draft, into the base branch, and not from release/*, hotfix/*,
+# Dependabot or a fork; its latest commit must still be TIP, where the session started: when someone pushed or
+# removed commits meanwhile, theirs stay as they are and the step fails. Never pushes to a protected branch. When it
 # fails before there is a pull request, the claim is released too.
 # A claim released without a pull request counts as a crash (scripts/release-crashed.sh), unless the
 # implementer gave up, or MINUTES is 0: there was no time to start the session.
@@ -19,7 +24,8 @@
 # pull-requests: write for a further round. PR_TOKEN opens
 # the pull request (default: GH_TOKEN). BRANCH may be empty when the session never started.
 set -euo pipefail
-: "${KIT:?KIT is required}" "${NUMBER:?NUMBER is required}"
+: "${KIT:?KIT is required}"
+[ -n "${PR:-}" ] || : "${NUMBER:?NUMBER is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 source "$KIT/scripts/lib.sh"
 
@@ -33,6 +39,7 @@ branch="${BRANCH:-}"
 bundle=".routines-out/work.bundle"
 pr_file=".routines-out/pr.md"
 give_up_file=".routines-out/give-up.md"
+replies=".routines-out/replies"
 
 given_pr="${PR:-}"
 pr=""
@@ -85,23 +92,88 @@ EOF
 fi
 
 if [ ! -e "$bundle" ]; then
-  echo "::notice::The session left no commits for #$NUMBER: nothing delivered."
-  exit 0
+  echo "::notice::The session left no commits for #${given_pr:-$NUMBER}."
+  if [ -z "$given_pr" ] || [ ! -d "$replies" ]; then exit 0; fi
 fi
 
 refuse() { echo "::error::Refusing to push '$branch': $1."; exit 1; }
 [ -n "$prefix" ] && [ -n "$base" ] || refuse "branch_prefix and base_branch must be set"
-[[ "$branch" == "$prefix"* ]] || refuse "it does not start with '$prefix'"
 [ "$branch" != "$base" ] || refuse "it is the base branch"
-protected="$(yq -r '.protected_branches[]' "$(routines_config)" | tr -d '\r')"
-if grep -qxF -- "$branch" <<<"$protected"; then refuse "it is protected"; fi
+protected="$(protected_branches)"
+if jq -e --arg branch "$branch" 'index([$branch]) != null' <<<"$protected" > /dev/null; then refuse "it is protected"; fi
+if [ -z "$given_pr" ]; then
+  [[ "$branch" == "$prefix"* ]] || refuse "it does not start with '$prefix'"
+else
+  answer="$(gh api "repos/$repo/pulls/$given_pr")"
+  reason="$(jq -r --arg base "$base" --argjson protected "$protected" "$pr_rules"' no_push($base; $protected)' <<<"$answer" | tr -d '\r')"
+  [ -z "$reason" ] || refuse "#$given_pr is left alone, because $reason"
+  [ "$(jq -r .head.ref <<<"$answer" | tr -d '\r')" = "$branch" ] || refuse "it is not the branch of #$given_pr"
+fi
 
-git fetch --quiet "$bundle" "refs/heads/$branch"
-# No force: a rejected (non fast-forward) push fails the step.
-git push origin "FETCH_HEAD:refs/heads/$branch"
-echo "Pushed the session's commits to $branch"
-if [ -n "$given_pr" ]; then
+# someone_pushed: ends the step. Nothing of theirs is touched.
+someone_pushed() {
+  print_report "Delivery" "Someone changed the branch '$branch' of #${given_pr:-$NUMBER} while the session worked. Their commits stay, and the session's commits are not delivered. A later run starts from the new commits."$'\n'
+  echo "::error::Nothing was pushed to '$branch': someone else changed it while the session worked. Their commits stay."
+  exit 1
+}
+remote_tip() { git ls-remote origin "refs/heads/$branch" | cut -f 1; }
+
+if [ -e "$bundle" ]; then
+  if [ -n "$given_pr" ]; then
+    # Also when commits were removed: a push without force would bring them back.
+    [ -n "${TIP:-}" ] || refuse "TIP is required: where did the session start?"
+    [ "$(remote_tip)" = "$TIP" ] || someone_pushed
+  fi
+  before="$(remote_tip)"
+  git fetch --quiet "$bundle" "refs/heads/$branch"
+  # No force: GitHub rejects the push when it would lose commits.
+  if ! git push origin "FETCH_HEAD:refs/heads/$branch"; then
+    if [ "$(remote_tip)" != "$before" ] || { [ -n "$before" ] && ! git merge-base --is-ancestor "$before" FETCH_HEAD; }; then someone_pushed; fi
+    refuse "GitHub rejected the push, see above"
+  fi
+  echo "Pushed the session's commits to $branch"
   pr="$given_pr"
+fi
+
+# answer_comments: posts the session's answers to the owner's comments on the pull request.
+answer_comments() {
+  local open key kind thread file text quote answered=0
+  open="$(unanswered_comments "$given_pr")"
+  while IFS=$'\t' read -r key thread; do
+    [ -n "$key" ] || continue
+    file="$replies/$key.md"
+    if [ ! -s "$file" ]; then
+      echo "::warning::The session left no answer to the owner's $key on #$given_pr. It stays open for the next session."
+      continue
+    fi
+    # Only kit scripts write markers: a hidden comment in the text becomes visible.
+    text="$(sed 's/<!--/\&lt;!--/g' "$file")
+
+<!-- routine:answer item:pr#$given_pr rev:$key -->
+
+---
+_Automated by the $repo **implementer** routine_"
+    kind="${key%-*}"
+    if [ "$kind" = line ]; then
+      gh api --method POST "repos/$repo/pulls/$given_pr/comments/$thread/replies" --raw-field "body=$text" > /dev/null
+    else
+      quote="$(jq -r --arg key "$key" '.[] | select(.key == $key) | .body | [splits("\r?\n") | select(test("\\S"))][0][:200] | gsub("<!--"; "&lt;!--")' <<<"$open" | tr -d '\r')"
+      gh pr comment "$given_pr" --body-file - > /dev/null <<<"> $quote
+
+$text"
+    fi
+    answered=$((answered + 1))
+  done < <(jq -r '.[] | [.key, .thread] | @tsv' <<<"$open" | tr -d '\r')
+  echo "Answered $answered comment(s) of the owner on #$given_pr"
+  # Answers alone bring no commits to judge, but the latest commit may still need its verdicts.
+  if [ -z "$pr" ] && [ "$answered" != 0 ]; then
+    local sha
+    sha="$(jq -r .head.sha <<<"$answer" | tr -d '\r')"
+    if [ "$(judged_last tester "$given_pr" "$sha") $(judged_last reviewer "$given_pr" "$sha")" != "true true" ]; then pr="$given_pr"; fi
+  fi
+}
+if [ -n "$given_pr" ]; then
+  answer_comments
   exit 0
 fi
 

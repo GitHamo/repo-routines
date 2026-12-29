@@ -19,14 +19,9 @@ export GH_REPO="$repo"
 # does not apply, so each GitHub call says itself that a failure must not pass as "nothing wrong".
 
 conflict_problem() {
-  local pr="$1" sha="$2" answer mergeable head
-  # GitHub works this out after the first question, so ask again.
-  for _ in 1 2 3 4 5; do
-    answer="$(gh api "repos/$repo/pulls/$pr" --jq '"\(.mergeable) \(.head.sha)"')" || return 1
-    read -r mergeable head <<<"$answer"
-    [ "$mergeable" = null ] || break
-    sleep "${MERGEABLE_WAIT:-5}"
-  done
+  local sha="$2" answer mergeable head
+  answer="$(mergeable_state "$1")" || return 1
+  read -r mergeable head <<<"$answer"
   if [ "$head" != "$sha" ]; then echo "new commits arrived"
   elif [ "$mergeable" = false ]; then echo "it has conflicts"
   elif [ "$mergeable" != true ]; then echo "GitHub does not say yet if it has conflicts"; fi

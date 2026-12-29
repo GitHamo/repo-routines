@@ -24,8 +24,9 @@ routines:
   revise-pr:
     roles: [implementer, tester, reviewer]
     rounds: 3
+    resumes: 2
     takes: pull-request
-    built: false
+    built: true
   vet-prs:
     roles: [tester, reviewer]
     takes: pull-request

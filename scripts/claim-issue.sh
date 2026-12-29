@@ -3,8 +3,10 @@
 # newest base branch, then claims the issue with the label labels.in_progress. A branch that an earlier
 # run left on the remote is not touched; the new one gets another name.
 # Writes the step output branch. scripts/deliver.sh pushes it later, or releases the claim.
+# With PR, a run of revise-pr, there is nothing to claim: scripts/continue-branch.sh does the work.
 # Needs KIT, a checkout with all branches and a GH_TOKEN with issues: write.
 set -euo pipefail
+if [ -n "${PR:-}" ]; then exec bash "${KIT:?KIT is required}/scripts/continue-branch.sh"; fi
 : "${KIT:?KIT is required}" "${NUMBER:?NUMBER is required}"
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 source "$KIT/scripts/lib.sh"

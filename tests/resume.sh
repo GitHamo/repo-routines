@@ -187,4 +187,4 @@ for name in implementer-2 deliver-2; do
 done
 check "every job that uses what was found needs the job that finds it" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq -r "to_entries[] | select((.value | tostring | contains(\"needs.resume.\")) and ([.value.needs] | flatten | index(\"resume\") | not)) | .key")" = "" ]'
 check "delivery learns whether the session started" '[ "$(yq "[.jobs.deliver, .jobs.deliver-2, .jobs.deliver-3] | map(.steps[-1].env | has(\"MINUTES\")) | all" "$workflow")" = true ]'
-check "a run without work still labels what a crashed run finished" '[ "$(job ready-to-merge.if)" = "\${{ !cancelled() && (needs.start.outputs.routine == '"'vet-prs' || needs.start.outputs.routine == 'resolve-issue'"') }}" ]'
+check "a run without work still labels what a crashed run finished" '[ "$(job ready-to-merge.if)" = "\${{ !cancelled() && (needs.start.outputs.routine == '"'vet-prs' || needs.start.outputs.routine == 'resolve-issue' || needs.start.outputs.routine == 'revise-pr'"') }}" ]'

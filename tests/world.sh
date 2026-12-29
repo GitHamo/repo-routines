@@ -22,9 +22,10 @@
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }],
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
 #         statuses: [{ context: ci, state: pending }], closes: [5], reviews: [{ author: ann, body: Hi }],
-#         review_comments: [{ author: ann, body: On this line }] }
+#         review_comments: [{ author: ann, body: On this line, path: a.php, in_reply_to_id: 6001 }] }
 # Its labels were set by the bot of the routines when it was created, unless labeled_by and labeled_at say more.
 # reviews and review_comments take an association too; it is OWNER for the author `owner`, else NONE.
+# The first comment of pull request 6 has the id 6001, the next 6002; so have its reviews and review_comments.
 # closes: issues linked to it on GitHub; the text of a pull request makes no link here.
 # A pull request's sha is the tip of its head branch on the remote unless it is given. Its checks,
 # suites and statuses belong to the commit that is the sha now: push first, then describe. Later commits have none.
@@ -96,7 +97,7 @@ given_github() {
           | .statuses |= map(known("status"; ["context", "state"]))
           | def by: { association: (if .author == "owner" then "OWNER" else "NONE" end) } + .;
             .reviews |= map(known("review"; ["author", "body", "submitted_at", "association"]) | { author: "owner", body: "", submitted_at: stamp(0) } + . | by)
-          | .review_comments |= map(known("review comment"; ["author", "body", "created_at", "association"]) | { author: "owner", body: "", created_at: stamp(0) } + . | by))) }
+          | .review_comments |= map(known("review comment"; ["author", "body", "created_at", "association", "path", "in_reply_to_id"]) | { author: "owner", body: "", created_at: stamp(0) } + . | by))) }
     | .labels = (.labels + [(.issues, .pull_requests)[].labels[]] | unique | map({ name: ., color: "ededed", description: "" }))
     | ($refs | split("\n") | map(split(" ") | {(.[0]): .[1]}) | add) as $tips
     | def of_commit($list): [.pull_requests[] | (.sha // $tips[.head]) as $sha | .number as $n | .[$list][]

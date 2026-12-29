@@ -1,5 +1,5 @@
 role: implementer
-summary: Resolves the one issue it is given and commits one focused change. The only role that writes code. It never pushes; a kit step after the session pushes the branch and opens the PR.
+summary: Resolves the one issue, or brings on the one pull request, it is given and commits one focused change. The only role that writes code. It never pushes; a kit step after the session pushes the branch, opens the PR and posts answers to the owner.
 
 github:                     # must match every implementer session in run-role.yml
   contents: read            # cannot push: the delivery job has the token that can
@@ -28,6 +28,9 @@ claude:
     - Bash(git checkout *)
     - Bash(git add *)
     - Bash(git commit *)
+    - Bash(git merge origin/{{base_branch}})  # the only way to solve conflicts; never a rebase
+    - Bash(git merge --no-edit origin/{{base_branch}})
+    - Bash(git merge --abort)
     - Bash({{commands.test}} *)
     - Bash({{commands.test_js}} *)
     - Bash({{commands.static}} *)
@@ -46,6 +49,8 @@ claude:
     - Bash(git push *)                       # the kit pushes and opens the PR after the session (scripts/deliver.sh)
     - Bash(gh pr create *)
     - Bash(git reset --hard *)
+    - Bash(git rebase *)
+    - Bash(git pull *)
     - Bash(gh pr merge *)
     - Bash(gh pr close *)
     - Bash(gh pr review *)
@@ -53,5 +58,5 @@ claude:
     - Bash(gh api *)
 
 limits:
-  max_items: 1               # one issue per session
+  max_items: 1               # one issue or pull request per session
 may_set_labels: []         # kit scripts claim the issue, release it and ask the owner

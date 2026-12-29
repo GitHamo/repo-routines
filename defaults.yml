@@ -4,7 +4,7 @@
 repo: ""                      # filled from GITHUB_REPOSITORY at runtime when empty
 base_branch: main
 protected_branches: [main]
-branch_prefix: claude/        # the only branches routines may push or delete
+branch_prefix: claude/        # new branches of routines; the only ones they may delete. revise-pr also pushes to the branch of an open pull request
 pr_title_prefix: "Routine fix"
 runner: ""                    # "" = GitHub's own machines (ubuntu-latest); e.g. home-cloud = your self-hosted runner label
 

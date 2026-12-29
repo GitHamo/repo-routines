@@ -10,6 +10,7 @@ routines_config() {
     printf '%s\n' "$ROUTINES_CONFIG"
     return
   fi
+  # scripts/continue-branch.sh sets both when another branch is checked out than the one the run started on.
   local project="${PROJECT_CONFIG:-.routines/config.yml}"
   local merged="${RUNNER_TEMP:-/tmp}/routines-config.yml"
   # shellcheck disable=SC2016
@@ -103,6 +104,72 @@ marker_line() {
 # jq: a comment or review with text by the owner. In an organization, any member of it counts as the owner.
 # shellcheck disable=SC2034  # used by the scripts that source this file
 by_owner='(.author_association | IN("OWNER", "MEMBER")) and (.user.login != "github-actions[bot]") and (.body // "") != ""'
+
+# jq: why a pull request (as the REST API gives it) is left alone, or "". left_alone holds for every role;
+# no_push also for pushing to its branch. $base is base_branch, $protected the list protected_branches.
+# shellcheck disable=SC2016,SC2034  # used by the scripts that source this file; $names belong to jq
+pr_rules='
+  def left_alone($base):
+    if .state != "open" then "it is closed"
+    elif .draft then "it is a draft"
+    elif .base.ref != $base then "it does not go into \($base)"
+    elif .user.login == "dependabot[bot]" then "it is from Dependabot"
+    elif .head.repo.full_name != .base.repo.full_name then "it is from a fork"
+    else "" end;
+  def no_push($base; $protected):
+    left_alone($base) as $reason | (.head.ref | ascii_downcase) as $branch
+    | if $reason != "" then $reason
+      elif $branch | startswith("dependabot/") then "it is from Dependabot"
+      elif $branch | startswith("release/") or startswith("hotfix/") then "it is from a release or hotfix branch"
+      elif .head.ref == $base or (.head.ref | IN($protected[])) then "its branch is protected"
+      else "" end;'
+
+# Prints protected_branches as a JSON list.
+protected_branches() { yq -o=json -I0 '.protected_branches // []' "$(routines_config)" | tr -d '\r'; }
+
+# Prints the comments of the owner on pull request $1 that have no answer yet, oldest first, as a JSON list of
+# {key, at, body, path, thread}: comments, reviews with text and comments on a line. scripts/deliver.sh writes the
+# answers, each with a marker that names the key (contracts/markers.md). thread: where an answer to a comment on
+# a line goes. Needs gh.
+unanswered_comments() {
+  local repo found="" kind path
+  repo="$(config_get repo)"
+  while read -r kind path; do
+    found+="$(gh api --paginate "repos/$repo/$path?per_page=100" --jq '.[] | {key: "'"$kind"'-\(.id)",
+      at: (.submitted_at // .created_at), body: (.body // ""), path: (.path // ""), thread: (.in_reply_to_id // .id),
+      owner: ('"$by_owner"'), bot: (.user.login == "github-actions[bot]")}')"$'\n' || return 1
+  done <<PATHS
+comment issues/$1/comments
+review pulls/$1/reviews
+line pulls/$1/comments
+PATHS
+  jq -cs '[.[] | select(.bot) | .body | split("\n")[]
+      | scan("^\\s*<!-- *routine:answer +item:pr#'"$1"' +rev:([a-z]+-[0-9]+) *-->\\s*$")[0]] as $answered
+    | map(select(.owner and (.key | IN($answered[]) | not)) | del(.owner, .bot)) | sort_by(.at)' <<<"$found"
+}
+
+# Prints how often runs resumed pull request $2 at step $1 (judge or implement) and at commit $3, since the
+# owner's last comment. Needs gh.
+times_resumed() {
+  local marks
+  marks="$(marks_on_pr "resume-$1" "$2")" || return 1
+  # Each marker has the same commit, so its time tells them apart.
+  awk -v rev="${3:0:12}" '$2 == "owner" { print } $2 == "mark" && $3 == rev { print $1, $2, $1 }' <<<"$marks" |
+    marks_since_owner | { grep -c . || true; }
+}
+
+# Prints "MERGEABLE SHA" of pull request $1: true, false (it has conflicts) or null (GitHub does not say). Needs gh.
+mergeable_state() {
+  local repo answer
+  repo="$(config_get repo)"
+  # GitHub works this out after the first question, so ask again.
+  for _ in 1 2 3 4 5; do
+    answer="$(gh api "repos/$repo/pulls/$1" --jq '"\(.mergeable) \(.head.sha)"')" || return 1
+    [[ "$answer" == null* ]] || break
+    sleep "${MERGEABLE_WAIT:-5}"
+  done
+  echo "$answer"
+}
 
 # Reads lines "TIME owner" and "TIME mark VALUE" in any order. Prints the different values since the owner's
 # last comment, sorted.
@@ -228,7 +295,7 @@ ci_failures() {
 refuse_old_names() {
   local cfg="$1" found="" old new
   while read -r old new; do
-    if [ -f ".routines/overrides/$old.md" ] ||
+    if [ -f "${PROJECT_OVERRIDES:-.routines/overrides}/$old.md" ] ||
        [ "$(NAME="$old" yq -r '.models // {} | has(strenv(NAME))' "$cfg")" = true ]; then
       found+=" $old -> $new;"
     fi

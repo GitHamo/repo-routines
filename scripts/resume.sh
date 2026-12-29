@@ -115,10 +115,7 @@ while IFS=$'\t' read -r pr sha issue reason; do
     esac
   fi
   if [ "$step" = judge ]; then lacking="verdict of both the tester and the reviewer"; else lacking="new commits"; fi
-  # The times it was resumed like this, one line each.
-  marks="$(marks_on_pr "resume-$step" "$pr")"
-  resumed="$(awk -v rev="${sha:0:12}" '$2 == "owner" { print } $2 == "mark" && $3 == rev { print $1, $2, $1 }' <<<"$marks" | marks_since_owner)"
-  count="$(grep -c . <<<"$resumed" || true)"
+  count="$(times_resumed "$step" "$pr" "$sha")"
   if [ "$count" -ge "$allowed" ]; then
     # The label first: when the comment then fails, the pull request still waits for the owner.
     if [ -n "$needs_decision" ]; then gh pr edit "$pr" --add-label "$needs_decision" > /dev/null; fi

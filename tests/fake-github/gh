@@ -9,6 +9,7 @@
 #     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews, pulls/N/comments,
 #     issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 #   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
+#   gh api --method POST repos/R/pulls/N/comments/ID/replies --raw-field body=TEXT
 # shellcheck disable=SC2016  # $names in single quotes belong to jq
 set -euo pipefail
 : "${FAKE_GITHUB:?The fake gh was called outside a test world}"
@@ -80,6 +81,8 @@ shapes='
   def in_state($s): if $s == "all" then true elif $s == "merged" then .merged_at != null
     elif $s == "closed" then .state == "closed" else .state == "open" end;
   def newest_first: sort_by(-.number);
+  # Comments and reviews get ids in the order of the state: the first one of number 7 is 7001.
+  def with_ids($n): to_entries | map(.value + {id: ($n * 1000 + 1 + .key)});
 '
 # query FILTER [jq options]: reads the state through the shapes above.
 query() { jq "${@:2}" --arg repo "$repo" --argjson branches "$branches" "$shapes $1" "$state"; }
@@ -247,9 +250,22 @@ add_blocker() {
   echo '{}'
 }
 
+# Answers comment $2 on a line of pull request $1. GitHub takes no answer to an answer.
+add_reply() {
+  local text="${opt[--raw-field]:-}" thread
+  [[ "$text" == body=?* ]] || unexpected "expected --raw-field body=TEXT"
+  thread="$(query '.pull_requests[] | select(.number == $n) | .review_comments // [] | with_ids($n)[] | select(.id == $id) | .in_reply_to_id == null' \
+    --argjson n "$1" --argjson id "$2")"
+  [ "$thread" = true ] || refuse "gh: Not Found (HTTP 404)"
+  change "pr line reply" "$(jq -nc --argjson n "$1" --argjson id "$2" --arg b "${text#body=}" '{number: $n, in_reply_to_id: $id, body: $b}')" \
+    '(.pull_requests[] | select(.number == $c.number) | .review_comments) += [{author: "github-actions[bot]", association: "NONE",
+      created_at: (now | todate)} + ($c | {body, in_reply_to_id})]'
+  echo '{}'
+}
+
 api_command() {
   local path params="" pair filter number per_page=30 state_param=open labels=""
-  parse "--jq --method --field" "--paginate" "$@"
+  parse "--jq --method --field --raw-field" "--paginate" "$@"
   [ "${#args[@]}" = 1 ] || unexpected "expected one path"
   path="${args[0]#/}"
   if [[ "$path" == *\?* ]]; then params="${path#*\?}"; path="${path%%\?*}"; fi
@@ -266,8 +282,9 @@ api_command() {
   done
   number="$(sed -nE 's#^(issues|pulls)/([0-9]+)(/.*)?$#\2#p' <<<"$path")"
   case "${opt[--method]:-GET} $path" in
-    "GET "*) [ -z "${opt[--field]+set}" ] || unexpected "a field without --method makes it a POST" ;;
+    "GET "*) [ -z "${opt[--field]+set}${opt[--raw-field]+set}" ] || unexpected "a field without --method makes it a POST" ;;
     "POST issues/$number/dependencies/blocked_by") add_blocker "$number"; return ;;
+    "POST pulls/$number/comments/"*"/replies") path="${path%/replies}"; add_reply "$number" "${path##*/}"; return ;;
     *) unexpected "not known to the fake" ;;
   esac
   local one='select(.number == $n)' page='.[:$per_page]'
@@ -277,9 +294,9 @@ api_command() {
     pulls) filter=".pull_requests | map(select(in_state(\$s))) | newest_first | $page | map(rest_pr | del(.mergeable))" ;;
     "issues/$number") filter=".issues as \$issues | (.issues + .pull_requests)[] | $one | rest_any(\$issues)" ;;
     "pulls/$number") filter=".pull_requests[] | $one | rest_pr" ;;
-    "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | $page | map({body, created_at, user: {login: .author}, author_association: .association})" ;;
-    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | $page | map({body, submitted_at, user: {login: .author}, author_association: .association})" ;;
-    "pulls/$number/comments") filter=".pull_requests[] | $one | .review_comments // [] | $page | map({body, created_at, user: {login: .author}, author_association: .association})" ;;
+    "issues/$number/comments") filter="(.issues + .pull_requests)[] | $one | .comments | with_ids(\$n) | $page | map({id, body, created_at, user: {login: .author}, author_association: .association})" ;;
+    "pulls/$number/reviews") filter=".pull_requests[] | $one | .reviews // [] | with_ids(\$n) | $page | map({id, body, submitted_at, user: {login: .author}, author_association: .association})" ;;
+    "pulls/$number/comments") filter=".pull_requests[] | $one | .review_comments // [] | with_ids(\$n) | $page | map({id, path, in_reply_to_id, body, created_at, user: {login: .author}, author_association: .association})" ;;
     "issues/$number/events") filter="(.issues + .pull_requests)[] | $one | .events // [] | $page | map({event: \"labeled\", created_at, actor: {login: .author}, label: {name: .label}})" ;;
     "issues/$number/dependencies/blocked_by")
       filter=".issues as \$all | .issues[] | $one | .blocked_by | map(. as \$b | \$all[] | select(.number == \$b)) | $page | map(rest_issue(\$all))" ;;

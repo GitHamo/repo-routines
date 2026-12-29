@@ -18,14 +18,7 @@ if [ -n "$wanted" ] && [ "$wanted" -lt "$limit" ]; then limit="$wanted"; fi
 
 # One line per pull request: number, latest commit, and why it is left alone ("" = it is not).
 describe() {
-  jq -r --arg base "$base" '
-    [.number, .head.sha,
-      (if .state != "open" then "it is closed"
-       elif .draft then "it is a draft"
-       elif .base.ref != $base then "it does not go into \($base)"
-       elif .user.login == "dependabot[bot]" then "it is from Dependabot"
-       elif .head.repo.full_name != .base.repo.full_name then "it is from a fork"
-       else "" end)] | @tsv' | tr -d '\r'
+  jq -r --arg base "$base" "$pr_rules"' [.number, .head.sha, left_alone($base)] | @tsv' | tr -d '\r'
 }
 
 chosen=()
