@@ -13,6 +13,14 @@ for file in "$KIT"/.github/workflows/*.yml "$KIT"/.github/actions/*/action.yml "
   yq '.' "$file" > /dev/null || { echo "FAIL ${file#"$KIT/"}: is not valid YAML"; exit 1; }
 done
 
+# In an expression GitHub reads the output of a skipped step as 0, so `!= '0'` is false for it. format() makes it text.
+# The actions have steps that only some roles run. In run-role.yml the step `time` always runs before it is asked.
+for file in "$KIT"/.github/actions/*/action.yml; do
+  if grep -nE "steps\.[a-z_-]+\.outputs\.[a-z_-]+ *[!=]= *'0'" "$file"; then
+    echo "FAIL ${file#"$KIT/"}: compares the output of a step with '0'; write format('{0}', steps.ID.outputs.NAME)"; fail=1
+  fi
+done
+
 for policy in "$KIT"/policies/*.yml; do
   role="$(basename "$policy" .yml)"
   [ "$(yq -r '.role' "$policy")" = "$role" ] || { echo "FAIL $role: policy 'role:' does not match file name"; fail=1; }

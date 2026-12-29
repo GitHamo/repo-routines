@@ -60,14 +60,15 @@ runs:
         GH_TOKEN: ${{ inputs.gh_token }}
       run: bash "$KIT/scripts/prs-to-vet.sh"
 
-    # From here on, count is '0' only when a judging session has no pull request: Claude is not started.
+    # From here on, count is '0' only when a judging session has no pull request: Claude is not started. Other roles
+    # skip that step, and GitHub reads a missing output as 0; format() makes it an empty text instead.
     - name: Set up the project
       uses: ./.routines-kit/.github/actions/setup-project
       with:
         php: ${{ steps.cfg.outputs.php }}
         php_extensions: ${{ steps.cfg.outputs.php_extensions }}
         node: ${{ steps.cfg.outputs.node }}
-        install: ${{ steps.cfg.outputs.needs_install == 'true' && steps.prs.outputs.count != '0' }}
+        install: ${{ steps.cfg.outputs.needs_install == 'true' && format('{0}', steps.prs.outputs.count) != '0' }}
         private_packages_token: ${{ inputs.private_packages_token }}
 
     - name: Collect the findings on the pull request
@@ -114,7 +115,7 @@ runs:
         echo "Claude args: $args"
 
     - name: Run Claude Code
-      if: steps.cfg.outputs.run_claude == 'true' && steps.prs.outputs.count != '0' && inputs.claude_code_oauth_token != ''
+      if: steps.cfg.outputs.run_claude == 'true' && format('{0}', steps.prs.outputs.count) != '0' && inputs.claude_code_oauth_token != ''
       uses: anthropics/claude-code-action@v1
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
@@ -126,7 +127,7 @@ runs:
         display_report: ${{ steps.cfg.outputs.display_report }}
 
     - name: Run Claude Code with this runner's own login
-      if: steps.cfg.outputs.run_claude == 'true' && steps.prs.outputs.count != '0' && inputs.claude_code_oauth_token == ''
+      if: steps.cfg.outputs.run_claude == 'true' && format('{0}', steps.prs.outputs.count) != '0' && inputs.claude_code_oauth_token == ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
