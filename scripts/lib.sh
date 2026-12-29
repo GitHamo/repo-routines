@@ -158,6 +158,18 @@ times_resumed() {
     marks_since_owner | { grep -c . || true; }
 }
 
+# count_resume SCRIPT STEP PR SHA TEXT: SCRIPT comments on the pull request, with the marker times_resumed counts. Needs gh.
+count_resume() {
+  gh pr comment "$3" --body-file - > /dev/null <<TEXT
+$5
+
+<!-- routine:resume-$2 item:pr#$3 rev:${4:0:12} -->
+
+---
+_Automated by the $(config_get repo) **$1** script_
+TEXT
+}
+
 # Prints "MERGEABLE SHA" of pull request $1: true, false (it has conflicts) or null (GitHub does not say). Needs gh.
 mergeable_state() {
   local repo answer

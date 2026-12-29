@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Checks that every role has a role file, a policy and a model, that every session in run-role.yml is
 # its own job, limited to 55 minutes and to the time the run has left, with exactly the GitHub permissions of its role's policy, and
-# that each routine calls the roles of contracts/routines.yml in that order, in each of its rounds.
+# that each routine calls the roles of contracts/routines.yml in that order, in each of its rounds. Also that every
+# workflow, action, policy and contract can be read as YAML: actionlint does not read the actions.
 set -euo pipefail
 KIT="${KIT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 workflow="$KIT/.github/workflows/run-role.yml"
 routines="$KIT/contracts/routines.yml"
 fail=0
+
+for file in "$KIT"/.github/workflows/*.yml "$KIT"/.github/actions/*/action.yml "$KIT"/policies/*.yml "$KIT"/contracts/*.yml "$KIT/defaults.yml"; do
+  yq '.' "$file" > /dev/null || { echo "FAIL ${file#"$KIT/"}: is not valid YAML"; exit 1; }
+done
 
 for policy in "$KIT"/policies/*.yml; do
   role="$(basename "$policy" .yml)"
@@ -83,6 +88,11 @@ while IFS= read -r routine; do
 done < <(yq -r '.routines | keys | .[]' "$routines" | tr -d '\r')
 if [ "$(yq -r '.routines | keys | sort | join(" ")' "$routines")" != "$(yq -r '.routines_enabled | sort | join(" ")' "$KIT/defaults.yml")" ]; then
   echo "FAIL defaults.yml routines_enabled must list every routine of contracts/routines.yml"; fail=1
+fi
+
+# The count of rounds belongs to the pull request, whichever routine works on it (scripts/next-step.sh).
+if [ "$(yq '[.routines[].rounds | select(. != null)] | unique | length' "$routines")" != 1 ]; then
+  echo "FAIL contracts/routines.yml: all routines with rounds must allow the same number"; fail=1
 fi
 
 # Every Skill(<name>) a policy allows must be listed in contracts/skills.yml, because the host

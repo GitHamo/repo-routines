@@ -13,8 +13,8 @@
 # NUMBER is not needed then. Each .routines-out/replies/KEY.md is posted as the answer to the owner's comment KEY
 # (unanswered_comments in scripts/lib.sh), but only after the push, so that no answer names a change that is not there.
 # Pushes only BRANCH and never forces. Without PR it must be under branch_prefix. With PR it must be the branch of
-# that pull request, which must be open, no draft, into the base branch, and not from release/*, hotfix/*,
-# Dependabot or a fork; its latest commit must still be TIP, where the session started: when someone pushed or
+# that pull request, which must be open, no draft, into the base branch, without labels.needs_decision (the script
+# that took it removed an answered one), and not from release/*, hotfix/*, Dependabot or a fork; its latest commit must still be TIP, where the session started: when someone pushed or
 # removed commits meanwhile, theirs stay as they are and the step fails. Never pushes to a protected branch. When it
 # fails before there is a pull request, the claim is released too.
 # A claim released without a pull request counts as a crash (scripts/release-crashed.sh), unless the
@@ -107,6 +107,9 @@ else
   answer="$(gh api "repos/$repo/pulls/$given_pr")"
   reason="$(jq -r --arg base "$base" --argjson protected "$protected" "$pr_rules"' no_push($base; $protected)' <<<"$answer" | tr -d '\r')"
   [ -z "$reason" ] || refuse "#$given_pr is left alone, because $reason"
+  if jq -e --arg question "$needs_decision" '$question != "" and any(.labels[]; (.name | ascii_downcase) == ($question | ascii_downcase))' <<<"$answer" > /dev/null; then
+    refuse "#$given_pr is left alone, because a question waits for the owner"
+  fi
   [ "$(jq -r .head.ref <<<"$answer" | tr -d '\r')" = "$branch" ] || refuse "it is not the branch of #$given_pr"
 fi
 
@@ -135,9 +138,10 @@ if [ -e "$bundle" ]; then
   pr="$given_pr"
 fi
 
-# answer_comments: posts the session's answers to the owner's comments on the pull request.
+# answer_comments: posts the session's answers to the owner's comments on the pull request, and counts them in answered.
+answered=0
 answer_comments() {
-  local open key kind thread file text quote answered=0
+  local open key kind thread file text quote
   open="$(unanswered_comments "$given_pr")"
   while IFS=$'\t' read -r key thread; do
     [ -n "$key" ] || continue
@@ -165,15 +169,14 @@ $text"
     answered=$((answered + 1))
   done < <(jq -r '.[] | [.key, .thread] | @tsv' <<<"$open" | tr -d '\r')
   echo "Answered $answered comment(s) of the owner on #$given_pr"
-  # Answers alone bring no commits to judge, but the latest commit may still need its verdicts.
-  if [ -z "$pr" ] && [ "$answered" != 0 ]; then
-    local sha
-    sha="$(jq -r .head.sha <<<"$answer" | tr -d '\r')"
-    if [ "$(judged_last tester "$given_pr" "$sha") $(judged_last reviewer "$given_pr" "$sha")" != "true true" ]; then pr="$given_pr"; fi
-  fi
 }
 if [ -n "$given_pr" ]; then
   answer_comments
+  # Answers alone bring no commits to judge, but the latest commit may still need its verdicts.
+  if [ -z "$pr" ] && [ "$answered" != 0 ]; then
+    sha="$(jq -r .head.sha <<<"$answer" | tr -d '\r')"
+    if [ "$(judged_last tester "$given_pr" "$sha") $(judged_last reviewer "$given_pr" "$sha")" != "true true" ]; then pr="$given_pr"; fi
+  fi
   exit 0
 fi
 

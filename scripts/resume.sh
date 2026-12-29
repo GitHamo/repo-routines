@@ -38,18 +38,6 @@ finish() {
   exit 0
 }
 
-# say PR STEP TEXT: a comment on pull request PR, with a marker for resuming it at STEP.
-say() {
-  gh pr comment "$1" --body-file - > /dev/null <<TEXT
-$3
-
-<!-- routine:resume-$2 item:pr#$1 rev:${sha:0:12} -->
-
----
-_Automated by the $repo **resume** script_
-TEXT
-}
-
 open_issues > "$work/issues.json"
 
 claimed=""
@@ -119,13 +107,13 @@ while IFS=$'\t' read -r pr sha issue reason; do
   if [ "$count" -ge "$allowed" ]; then
     # The label first: when the comment then fails, the pull request still waits for the owner.
     if [ -n "$needs_decision" ]; then gh pr edit "$pr" --add-label "$needs_decision" > /dev/null; fi
-    say "$pr" "$step" "Runs resumed this pull request $count times, but it still has no $lacking. The cause is in the logs of those runs, for example an error or the Claude usage limit.
+    count_resume resume "$step" "$pr" "$sha" "Runs resumed this pull request $count times, but it still has no $lacking. The cause is in the logs of those runs, for example an error or the Claude usage limit.
 
 No run resumes it again on its own. How should it go on? A comment here by the owner starts the count again; then remove the label \`$needs_decision\`."
     add "#$pr is left alone: it was resumed $count times without result, and now waits for the owner."
     continue
   fi
-  say "$pr" "$step" "An earlier run stopped before this pull request was finished. This run resumes it, because it has no $lacking yet (resume $((count + 1)) of $allowed)."
+  count_resume resume "$step" "$pr" "$sha" "An earlier run stopped before this pull request was finished. This run resumes it, because it has no $lacking yet (resume $((count + 1)) of $allowed)."
   add "Resuming #$pr for issue #$issue: $step."
   finish "$pr" "$issue" "$step"
 done <<<"$candidates"

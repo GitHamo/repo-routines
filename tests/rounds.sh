@@ -70,6 +70,21 @@ judged '.pull_requests[0].state = "closed"'
 next
 check "closed or merged: stop" 'decides stop && silent'
 
+echo "== rounds: passed by both, but with conflicts"
+conflicts="$passed | .pull_requests[0].mergeable = false"
+judged "$conflicts"
+CONFLICTS=true next
+check "in revise-pr: next round, which is not counted as rejected" 'decides round && silent'
+judged "$conflicts"
+CONFLICTS=true next 24
+check "not with too little time" 'decides stop && silent'
+judged "$conflicts"
+CONFLICTS=true next 100 true
+check "nor after the last round" 'decides stop && silent'
+judged "$conflicts"
+next
+check "nor in resolve-issue" 'decides stop && silent'
+
 echo "== rounds: at most three for each pull request"
 judged 'rejected(1)'
 next

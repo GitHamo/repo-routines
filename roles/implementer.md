@@ -38,6 +38,8 @@ on its branch, which has the commits of earlier rounds. The steps above still co
   comes before what the tester and the reviewer want.
 - A failed CI check has no output here. Run the project's commands that match it to see the failure.
 - Only add commits. Never amend or rebase what is already there: the push would fail.
+- Conflicts: run `git fetch origin` and `git merge origin/{{base_branch}}`, solve them so that both sides keep their
+  purpose, run the tests and commit the merge. Never rebase, amend, squash or drop a commit. Merge only `origin/{{base_branch}}`.
 - Answer every comment that the section "Findings" lists under "Comments of the owner without an answer". Do what it asks, or do
   not when it is wrong or out of scope. Write one answer per comment to `.routines-out/replies/<name>.md`, for example
   `.routines-out/replies/comment-123.md`; its name is in the heading. Say what changed, or why nothing did, in one to three
@@ -51,8 +53,6 @@ The top of this prompt may name a pull request but no issue. Then the pull reque
 made its branch. The section "Further rounds" counts, and also:
 - Read the pull request's text, its diff and the issue it links, if there is one. Do only what makes it finished: fix what
   "Findings" lists. Keep the author's approach and style. Do not add features or clean up their code.
-- Conflicts: run `git fetch origin` and `git merge origin/{{base_branch}}`, solve them so that both sides keep their
-  purpose, run the tests and commit the merge. Never rebase, amend, squash or drop a commit. Merge only `origin/{{base_branch}}`.
 - When the section says that CI failed, find the cause with the project's commands. Fix it in the code, never by weakening a check.
 - In commit messages leave out "(Fixes #N)", unless the pull request already closes that issue.
 

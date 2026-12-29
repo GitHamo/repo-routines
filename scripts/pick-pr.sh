@@ -34,18 +34,6 @@ finish() {
   exit 0
 }
 
-# say PR TEXT: a comment on pull request PR, with the marker that counts this run.
-say() {
-  gh pr comment "$1" --body-file - > /dev/null <<TEXT
-$2
-
-<!-- routine:resume-implement item:pr#$1 rev:${sha:0:12} -->
-
----
-_Automated by the $repo **pick-pr** script_
-TEXT
-}
-
 # Prints when labels.needs_decision was last set on pull request $1.
 asked_at() {
   gh api --paginate "repos/$repo/issues/$1/events?per_page=100" --jq '.[] | select(.event == "labeled") | "\(.created_at) \(.label.name)"' |
@@ -103,14 +91,14 @@ while IFS=$'\t' read -r pr sha asked reason; do
   if [ "$count" -ge "$allowed" ]; then
     # The label first: when the comment then fails, the pull request still waits for the owner.
     if [ -n "$needs_decision" ]; then gh pr edit "$pr" --add-label "$needs_decision" > /dev/null; fi
-    say "$pr" "Runs worked on this pull request $count times without new commits, but it still needs work:
+    count_resume pick-pr implement "$pr" "$sha" "Runs worked on this pull request $count times without new commits, but it still needs work:
 
 $why
 How should it go on? A comment here by the owner starts the count again."
     add "#$pr is left alone: $count runs brought no new commits, and it now waits for the owner."
     continue
   fi
-  say "$pr" "This run works on this pull request (run $((count + 1)) of $allowed at this commit), because:
+  count_resume pick-pr implement "$pr" "$sha" "This run works on this pull request (run $((count + 1)) of $allowed at this commit), because:
 
 $why"
   # Last: until here the question stands, and the next run finds the same answer.

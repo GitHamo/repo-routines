@@ -97,7 +97,7 @@ reviewer work on it in the same rounds as in `resolve-issue`.
 - Every comment by you gets one answer that says what changed, or why not: comments, reviews with text and comments on a
   line. As above, "you" is also any member of the organization. The implementer writes the answers, and
   `scripts/deliver.sh` posts them after it pushed the commits.
-- Conflicts are solved by merging the base branch in, never by rebasing.
+- Conflicts are solved by merging the base branch in, never by rebasing. When some are left after both passed it, another round follows.
 - Left alone: drafts, pull requests into other branches, from `release/*`, `hotfix/*`, Dependabot, forks or a protected
   branch, and those with `needs-decision`. When you comment after that label was set, the next run goes on and removes it.
   Make your pull request a draft while you work on it, and no routine pushes to it.
@@ -137,7 +137,7 @@ Without the secret `ROUTINES_GH_TOKEN` the new pull request starts no CI, and th
 | `auditor` | Scans the codebase, opens at most `limits.auditor_new_issues` evidenced issues per run | read code, write issues |
 | `triager` | Sorts new issues (type label, `duplicate`, or a question for you), then reproduces them → `ready` / `needs-info` | read code, write issues |
 | `planner` | Sizes ready issues that have no size, suggests a split for size L, and records blockers | write issues |
-| `implementer` | One given issue → commits for one PR, or a question for you | read code (a separate kit job pushes the commits and opens the PR), write issues |
+| `implementer` | One given issue → commits for one PR; or one given PR → more commits and answers to your comments; or a question for you | read code (a separate kit job pushes the commits and opens the PR), write issues |
 | `tester` | New tests fail without the change, pass with it → `test:passed` / `test:failed` | write PRs |
 | `reviewer` | Reviews the diff against its target → `review:ok` / `review:changes` | write PRs |
 | `cleaner` | Lists every branch already merged into the base or a protected branch, with a delete link. Deletes stale `claude/` branches only when `cleaner.delete` is true | write code (branch deletion) |

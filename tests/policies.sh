@@ -57,6 +57,13 @@ fresh_kit
 change defaults.yml '.routines_enabled -= ["vet-prs"]'
 check "a routine missing from the defaults" 'complains "defaults.yml routines_enabled"'
 
+fresh_kit
+sed -i 's/^description: .*/description: one: two/' "$kit_copy/.github/actions/run-role/action.yml"
+check "an action that is not valid YAML" 'complains "actions/run-role/action.yml: is not valid YAML"'
+fresh_kit
+change contracts/routines.yml '.routines.revise-pr.rounds = 2'
+check "routines that count rounds differently" 'complains "must allow the same number"'
+
 echo "== policies: the order of roles in a routine"
 fresh_kit
 change contracts/routines.yml '.routines.vet-prs.roles = ["reviewer", "tester"]'

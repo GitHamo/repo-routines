@@ -10,7 +10,7 @@ inputs:
     required: false
     default: ""
   pull_request:
-    description: For the implementer, the pull request it goes on with (digits only): a rejected one, or that of revise-pr
+    description: For the implementer, the pull request it goes on with (digits only), either a rejected one or that of revise-pr
     required: false
     default: ""
   minutes:

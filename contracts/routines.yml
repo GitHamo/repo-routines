@@ -2,7 +2,7 @@
 # run starts; scripts/check-policies.sh checks that run-role.yml calls the same roles in this order.
 #   takes: the item a run can be started for with a number: issue or pull-request
 #   rounds: how often a rejected pull request may go through the roles from the implementer on; the count
-#           belongs to the pull request, not to the run (scripts/next-step.sh)
+#           belongs to the pull request, not to the run (scripts/next-step.sh), so it is the same for every routine
 #   crashes: how many runs may claim an issue and end without a pull request, before the owner is asked
 #   resumes: how often runs may resume a pull request at the same commit and step, before the owner is asked
 #   built: false = known, but this version of the kit cannot run it yet

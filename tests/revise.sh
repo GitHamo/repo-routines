@@ -71,6 +71,10 @@ check "its prompt names the pull request and says how to go on" 'has "pull reque
 args="$(cd "$project" && ROLE=implementer ROUTINES_CONFIG="$world/tmp/routines-config.yml" bash "$KIT/scripts/build-args.sh" 2>/dev/null)"
 check "it may merge the base branch, and never rebase or push" 'has "\"Bash(git merge origin/develop)\"" "${args%%--disallowedTools*}" && has "\"Bash(git rebase *)\"" "${args#*--disallowedTools}" && has "\"Bash(git push *)\"" "${args#*--disallowedTools}"'
 
+given_github <<<"pull_requests: [{ number: 7, head: $human_branch, base: develop, mergeable: false }]"
+NUMBER=7 run_kit findings.sh
+check "conflicts are a finding in every round" '[ "$status" = 0 ] && has "conflicts with \`develop\`" "$output"'
+
 echo "== revise-pr: the project's config when the human's branch has none, or an old one"
 new_world implementer
 git -C "$remote" branch "$human_branch" develop
@@ -194,6 +198,7 @@ refuses "one by Dependabot" '.pull_requests[0].author = "dependabot[bot]"'
 refuses "a branch of Dependabot" '.pull_requests[0].head = "dependabot/npm/x"' dependabot/npm/x
 refuses "release/*" '.pull_requests[0].head = "release/1.2"' release/1.2
 refuses "hotfix/*" '.pull_requests[0].head = "hotfix/totals"' hotfix/totals
+refuses "one that waits for the owner" '.pull_requests[0].labels = ["needs-decision"]'
 refuses "a protected branch" '.pull_requests[0].head = "master"' master
 refuses "the base branch" '.pull_requests[0].head = "develop"' develop
 refuses "another branch than the pull request's" . feature/other
@@ -213,4 +218,5 @@ jobs() { yq -o=json -I0 ".jobs.$1" "$workflow" | jq -r "$2"; }
 check "a script picks the pull request before any session" '[ "$(jobs implementer ".needs | index(\"resume\") != null")" = true ] && has "needs.resume.outputs.pr != '"''"'" "$(jobs implementer .if)" && has pick-pr.sh "$(jobs resume "[.steps[].run // \"\"] | join(\" \")")"'
 check "a failed pick starts no session" 'has "needs.resume.result == '"'success'"'" "$(jobs implementer .if)" && has "needs.pick.result == '"'success'"'" "$(jobs implementer .if)"'
 check "every delivery learns where its session started" '[ "$(yq -o=json -I0 .jobs "$workflow" | jq -c "[\"\", \"-2\", \"-3\"] | map(. as \$n | \$j[\"deliver\" + \$n].steps[-1].env.TIP == \"\${{ needs.implementer\" + \$n + \".outputs.tip }}\")" --argjson j "$(yq -o=json -I0 .jobs "$workflow")")" = "[true,true,true]" ]'
+check "conflicts that are left lead to a further round" '[ "$(yq "[.jobs.next, .jobs.next-2] | map(.steps[-1].env.CONFLICTS == \"\${{ needs.start.outputs.routine == '"'revise-pr'"' }}\") | all" "$workflow")" = true ]'
 check "it ends with the same labelling" 'has "revise-pr" "$(jobs ready-to-merge .if)"'

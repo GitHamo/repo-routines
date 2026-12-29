@@ -674,6 +674,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.deliver.outputs.pr || needs.resume.outputs.pr }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/next-step.sh"
 
@@ -929,6 +930,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.deliver-2.outputs.pr }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/next-step.sh"
 
@@ -1184,6 +1186,7 @@ jobs:
           NUMBER: ${{ needs.deliver-3.outputs.pr }}
           DEADLINE: ${{ needs.start.outputs.deadline }}
           LAST_ROUND: "true"
+          CONFLICTS: ${{ needs.start.outputs.routine == 'revise-pr' }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/next-step.sh"
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Decides what follows a round on pull request NUMBER, after both verdicts and CI. Writes the step output step:
-#   round  it was rejected, and there are rounds and time left: the implementer goes on
+#   round  it was rejected, and there are rounds and time left: the implementer goes on. With CONFLICTS=true (a run
+#          of revise-pr) also when both passed it but it has conflicts; that is no rejected round and is not counted
 #   stop   it is finished, or nothing more can be done in this run
 #   ask    it was rejected in as many rounds as contracts/routines.yml allows: labels.needs_decision
 # Rejected: by the tester or the reviewer on the latest commit, or CI failed because of the change. A check
@@ -51,6 +52,14 @@ if [ -n "$failures" ]; then reasons+="- CI failed: ${failures//$'\n'/, }"$'\n'; 
 if [ -z "$reasons" ]; then
   [ "$tested" = passed ] || stop_because "the tester has no verdict on the latest commit"
   [ "$reviewed" = passed ] || stop_because "the reviewer has no verdict on the latest commit"
+  if [ "${CONFLICTS:-}" = true ] && [ "${LAST_ROUND:-}" != true ] && [ "$left" -ge "$round_minutes" ]; then
+    mergeable="$(mergeable_state "$NUMBER")"
+    if [ "$mergeable" = "false $sha" ]; then
+      out step round
+      echo "#$NUMBER was passed, but has conflicts, with $left minutes left: round"
+      exit 0
+    fi
+  fi
   problem="$(ci_problem "$repo" "$sha")"
   stop_because "${problem:-the tester, the reviewer and CI passed it}"
 fi
