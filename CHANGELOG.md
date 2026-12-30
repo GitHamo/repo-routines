@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.2.1
+
+- An issue in `Todo` that blocks others is now picked by the best size and bug of what waits behind it, as in `Backlog`. Before, a size M
+  issue that blocks many could wait behind each new size S issue.
+
 ## v4.2.0
 
 - **A queue with GitHub's own issue status.** Every issue starts in `Backlog`. Before each pick, a script fills `Todo` up to the new setting

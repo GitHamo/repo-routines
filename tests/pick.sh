@@ -58,6 +58,12 @@ picks "an issue in Todo lifts its blocker, also when it cannot be picked itself"
   - { number: 4, labels: [ready-for-agent, "size:L", needs-decision], status: Todo, blocked_by: [3] }
   - { number: 5, labels: [ready-for-agent, "size:S", "type:bug"] }'
 check "and the report says so" 'says "Picked #2: size M, 2 issues wait behind it, goes first for #4 in Todo."'
+picks "a blocker in Todo keeps the better size of what waits behind it, also when that is not in Todo" 2 '
+  - { number: 2, labels: [ready-for-agent, "size:M"], status: Todo }
+  - { number: 3, labels: [ready-for-agent, "size:S"], blocked_by: [2] }
+  - { number: 4, labels: [ready-for-agent, "size:M"], blocked_by: [2], status: Todo }
+  - { number: 5, labels: [ready-for-agent, "size:S"], status: Todo, created_at: 2025-01-01T00:00:00Z }'
+check "and the report says so" 'says "Picked #2: in Todo, size M, 2 issues wait behind it, ranks as #3."'
 picks "it lifts only that far: size still decides in Todo" 5 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
   - { number: 4, labels: [ready-for-agent, "size:S", ready-for-human], status: Todo, blocked_by: [2] }

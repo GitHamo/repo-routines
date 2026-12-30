@@ -17,7 +17,8 @@
 # the rank. A blocker takes the best rank of the issues waiting behind it that only wait for a blocker.
 # Todo is what is to be done next, so it goes further: a ready issue with that status gives its blockers
 # the same rank, also when it cannot be picked itself (size L, a question, human work). A duplicate, wontfix
-# or an issue in a circle lifts nothing.
+# or an issue in a circle lifts nothing. A blocker that is in Todo itself stays there, and still takes the better
+# size and bug of what waits behind it: else the small issues that keep coming into Todo would always go first.
 #
 # Todo is GitHub's own issue status, no label. A postponed issue is on hold, unless the owner gave it that status after
 # scripts/fill-todo.sh had dealt with the postponement.
@@ -74,7 +75,8 @@
 | {candidates: [$asked[] | select(.blocked_reasons == [] and .other_reasons == [])
       | .number as $n
       | [$behind[$n | tostring][] | $issue[tostring] | select(.in_circle | not)] as $waiting
-      | ($waiting | map(select(.other_reasons == [])) | min_by([.rank, .number])) as $best
+      | .rank[0] as $queue
+      | ($waiting | map(select(.other_reasons == []) | .rank[0] = ([.rank[0], $queue] | min)) | min_by([.rank, .number])) as $best
       | ($waiting | map(select(.todo and .ready and (.dropped or .on_hold | not)).number) | min) as $first
       | if $best and $best.rank < .rank then . + {rank: $best.rank, ranks_as: $best.number} else . end
       | if $first and .rank[0] == 1 then .rank[0] = 0 | .first_through = $first else . end]
