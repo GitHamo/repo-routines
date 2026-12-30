@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v4.1.0
 
 - The auditor may start the project's app and write throwaway scripts, to show that a finding is real. It gets the same toolchain as
   the triager and the tester, still without the permission to push, and up to 150 turns instead of 80.
