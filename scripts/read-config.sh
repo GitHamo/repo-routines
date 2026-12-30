@@ -18,6 +18,7 @@ echo "ROUTINES_CONFIG=$cfg" >> "${GITHUB_ENV:-/dev/null}"
 export ROUTINES_CONFIG="$cfg"
 
 refuse_old_names "$cfg" || exit 1
+warn_old_shortlist "$cfg"
 
 out php "$(yq -r '.runtime.php // ""' "$cfg")"
 out php_extensions "$(yq -r '(.runtime.php_extensions // []) | join(", ")' "$cfg")"

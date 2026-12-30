@@ -73,11 +73,23 @@ without any known blocker gets `needs-decision` and one question.
 
 `scripts/pick-issue.sh`, not Claude, picks the issue to work on: ready, size S or M, and nothing in the way
 (an open blocker, pull request or sub-issue, a question for you, human work, a planning map). The order is always
-the same: shortlist, size, bug, number of issues waiting behind it, age. A blocker takes the rank of the best
+the same: status `Todo`, size, bug, number of issues waiting behind it, age. A blocker takes the rank of the best
 issue that waits behind it. Only issues that could be picked themselves once
-their blockers are closed count for that. A ready issue on the shortlist always puts its blockers on it too, even
+their blockers are closed count for that. A ready issue in `Todo` always lifts its blockers to the same rank, even
 when it is size L or waits for you. The report names the pick and why other ready issues were left out. An issue
 you give skips the order and the size limit, but not the other conditions.
+
+**The queue.** GitHub gives every new issue the status `Backlog`. Just before each pick, `scripts/fill-todo.sh` moves issues that could be
+picked to `Todo`, until `limits.todo_size` (4) are there: first those with the parent issue or milestone of an issue in `Todo`, then in the
+usual order. When nothing in `Todo` can be picked, the run takes the best issue outside it. You steer the queue with the status alone:
+
+- For your own sprint, move the current issues to `Backlog` and yours to `Todo`. A full queue is left as it is, and may have more than 4.
+- An issue you move to `Backlog` may come back when there is room. To keep it out, comment that it is postponed, in your own words: the
+  planner notes that and the script moves it back. Comment that it can go on, or move it to `Todo`, to undo that.
+- Every open issue in `Todo` counts, also one that is blocked or not ready yet. `todo_size: 0` stops the filling.
+- Assigning a person to an issue in `Backlog` moves it to `Todo` as well; GitHub does that itself.
+
+A run for one given issue, and a run that resumes a pull request, leave the queue alone.
 
 `resolve-issue` takes one issue to a finished pull request, in up to three rounds:
 

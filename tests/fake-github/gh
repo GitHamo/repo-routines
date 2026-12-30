@@ -11,6 +11,7 @@
 #     issues/comments, pulls/comments, issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
 #   gh api --method POST repos/R/issues/N/dependencies/blocked_by --field issue_id=ID
 #   gh api --method POST repos/R/pulls/N/comments/ID/replies --raw-field body=TEXT
+#   gh api --method PATCH repos/R/issues/N --raw-field status=STATUS   an open issue, to Backlog or Todo
 #   gh api --method PATCH repos/R/issues/comments/ID --raw-field body=TEXT
 #   gh api graphql --raw-field query=...reviewThreads...   only which threads are resolved
 # shellcheck disable=SC2016  # $names in single quotes belong to jq
@@ -77,7 +78,9 @@ shapes='
   def rest_issue($issues): (.blocked_by | map(. as $n | $issues[] | select(.number == $n))) as $blockers
     | rest_shared + {html_url: url("issues"), comments: (.comments | length), issue_dependencies_summary: {
         blocked_by: ($blockers | map(select(.state == "open")) | length), total_blocked_by: ($blockers | length)},
-        sub_issues_summary: {total: (.sub_issues | length)}};
+        sub_issues_summary: {total: (.sub_issues | length)},
+        status: (if .status then {name: .status} else null end), milestone: (if .milestone then {number: .milestone} else null end)}
+      + (.number as $n | [$issues[] | select(.sub_issues | index($n))][0] | if . then {parent_issue_url: "https://api.github.com/repos/\($repo)/issues/\(.number)"} else {} end);
   def rest_pr: rest_shared + {html_url: url("pull"), draft, merged_at, mergeable,
     head: {ref: .head, sha: sha, repo: {full_name: (if .fork then "fork/project" else $repo end)}},
     base: {ref: .base, sha: ($branches[.base] // null), repo: {full_name: $repo}}};
@@ -172,7 +175,7 @@ item_command() {
           comments: [], fork: false, merged_at: null, mergeable: true, sha: null} + $c]'
       else
         change "issue create" "$details" '.issues += [{state: "open", author: "github-actions[bot]", created_at: (now | todate),
-          comments: [], blocked_by: [], sub_issues: []} + $c]'
+          comments: [], blocked_by: [], sub_issues: [], status: "Backlog"} + $c]'
       fi
       echo "https://github.com/$repo/$path/$number"
       return ;;
@@ -279,6 +282,16 @@ edit_comment() {
   echo '{}'
 }
 
+# Gives issue $1 another status. GitHub ignores it when the issue has none: then statuses are not available.
+set_status() {
+  local name="${opt[--raw-field]:-}"
+  [[ "$name" == status=Backlog || "$name" == status=Todo ]] || unexpected "expected --raw-field status=Backlog or Todo"
+  if query '.issues[] | select(.number == $n and .state == "open" and .status != null)' -e --argjson n "$1" > /dev/null; then
+    change "issue status" "$(jq -nc --argjson n "$1" --arg s "${name#*=}" '{number: $n, status: $s}')" '(.issues[] | select(.number == $c.number) | .status) = $c.status'
+  fi
+  query '.issues as $all | .issues[] | select(.number == $n) | rest_issue($all)' -c --argjson n "$1" | print .
+}
+
 api_command() {
   local path params="" pair filter number per_page=30 state_param=open labels=""
   parse "--jq --method --field --raw-field" "--paginate" "$@"
@@ -306,6 +319,7 @@ api_command() {
   case "${opt[--method]:-GET} $path" in
     "GET "*) [ -z "${opt[--field]+set}${opt[--raw-field]+set}" ] || unexpected "a field without --method makes it a POST" ;;
     "POST issues/$number/dependencies/blocked_by") add_blocker "$number"; return ;;
+    "PATCH issues/$number") set_status "$number"; return ;;
     "PATCH issues/comments/"*) edit_comment "${path##*/}"; return ;;
     "POST pulls/$number/comments/"*"/replies") path="${path%/replies}"; add_reply "$number" "${path##*/}"; return ;;
     *) unexpected "not known to the fake" ;;

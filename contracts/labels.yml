@@ -3,7 +3,6 @@
 needs_triage:   { color: "ededed", description: "Opened by a routine; not yet triaged" }
 needs_info:     { color: "d876e3", description: "Cannot be verified as written; see comment" }
 ready:          { color: "0e8a16", description: "Triage is finished; can be picked", renamed_from: verified }
-shortlist:      { color: "1d76db", description: "Ready issue to pick before all others (human only)" }
 in_progress:    { color: "fbca04", description: "Claimed for an implementer session" }
 blocked:        { color: "b60205", description: "Waits on another open issue; mirrors GitHub's blocking links (set by a script)" }
 needs_decision: { color: "5319e7", description: "A question waits for you; see comment", renamed_from: needs-human }

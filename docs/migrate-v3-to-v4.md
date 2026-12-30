@@ -38,7 +38,7 @@ Change these in `.routines/config.yml`. A run stops with an error that names the
 |---|---|
 | `roles_enabled` | `routines_enabled`, a list of routines; see below. Leave it out to use all six |
 | `models.fixer` | `models.implementer` |
-| `limits.todo_wip` | remove it |
+| `limits.todo_wip` | `limits.todo_size`, or remove it |
 | `labels.verified`, `labels.todo`, `labels.human` | see step 3 |
 
 | Role in `roles_enabled` | Routine in `routines_enabled` |
@@ -62,10 +62,11 @@ Choose the names by what a label **means** in your project, not by its old key.
 | v4 key | Meaning | Default name | In v3 |
 |---|---|---|---|
 | `ready` | Triage is finished, whoever finished it | `ready` | `verified`; also `todo` when you set that label yourself on issues that are ready for work |
-| `shortlist` | Pick these ready issues first; only you set it | `shortlist` | nothing. Not the same as `todo`, which the planner filled |
 | `needs_decision` | A question waits for you | `needs-decision` | `human` |
 | `ready_for_human` | A human does the work; every role skips it | `ready-for-human` | nothing; `human` when you used that label for this |
 | `ready_to_merge` | A finished pull request; only a script sets it | `ready-to-merge` | nothing |
+
+The queue of v3, `todo`, is no label any more: it is GitHub's own issue status `Todo`, see "The queue" in the [README](../README.md).
 
 All other keys keep their names and meanings. Two keys must not share one label.
 
@@ -82,7 +83,6 @@ labels:
   ready: ready-for-agent
   ready_for_human: ready-for-human    # the default, so you may leave it out
   # needs_decision: needs-decision    # new label, made by the label sync
-  # shortlist: ""                     # only when you want no shortlist
 ```
 
 ## 4. Override files

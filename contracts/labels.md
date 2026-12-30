@@ -6,7 +6,7 @@ rename a label that your role does not own. Names below are this repository's ac
 
 ## Issue flow
 
-`Backlog` (open issue with none of the state labels below)
+new (open issue with none of the state labels below)
 → one type label, `{{labels.duplicate}}` or `{{labels.needs_decision}}` (triager)
 → `{{labels.ready}}` or `{{labels.needs_info}}` (triager)
 → `{{labels.in_progress}}` (a kit script, while the implementer works on it and while its PR is open)
@@ -17,7 +17,7 @@ then ready, even if it still carries `{{labels.needs_triage}}` or `{{labels.need
 it again, and do not ask who added the label.
 
 An architecture proposal by the auditor starts with `{{labels.needs_decision}}` instead of `{{labels.needs_triage}}`. When a
-human accepts it and removes the label, it is in the backlog and the triager takes it like any other issue.
+human accepts it and removes the label, it counts as new and the triager takes it like any other issue.
 
 Every role skips an issue with `{{labels.ready_for_human}}`: do not triage, size, relabel, comment on
 or work on it, whatever other labels it has. A pull request made for it is handled like any other.
@@ -27,17 +27,27 @@ The triager also skips an issue that only groups others: a parent with open sub-
 
 A script picks the next issue, never a role. It can be picked when it has `{{labels.ready}}` and size S or M, and
 no open blocker, open pull request, open sub-issues, `{{labels.planning_map}}`, `{{labels.needs_decision}}`,
-`{{labels.ready_for_human}}`, `{{labels.in_progress}}`, `{{labels.duplicate}}` or `{{labels.wontfix}}`. Order:
-`{{labels.shortlist}}`, size, bug, number of issues waiting behind it, age. A blocker ranks as the best
+`{{labels.ready_for_human}}`, `{{labels.in_progress}}`, `{{labels.duplicate}}` or `{{labels.wontfix}}`, and the owner did not postpone it. Order:
+`Todo`, size, bug, number of issues waiting behind it, age. A blocker ranks as the best
 issue waiting behind it. Only issues that could be picked themselves once
-their blockers are closed count for that. A ready issue with `{{labels.shortlist}}` always lifts its blockers to
-the shortlist, unless it is a duplicate, will not be done or is part of a circle.
+their blockers are closed count for that. A ready issue in `Todo` always lifts its blockers to the
+same rank, unless it is a duplicate, will not be done or is part of a circle.
 
 GitHub's blocking links decide what is blocked. A role that finds a blocker comments "Blocked by #N" with
 the reason; a kit script turns that into a link and sets `{{labels.blocked}}`. It does the same for a
 blocker named in the issue's own text or in a comment of a project member. A script reads that text, so start
 the comment or a sentence with "Blocked by". To undo a link, also change
 the text that names the blocker, or the script makes the link again.
+
+### Backlog and Todo
+
+`Backlog` and `Todo` are GitHub's own issue statuses, not labels. Every issue starts in `Backlog`; `Todo` is the queue of what to
+work on next. A kit script keeps `limits.todo_size` issues in `Todo`, and the owner moves issues in and out as they like. A role never
+changes a status. `Todo` does not make an issue ready.
+
+The owner postpones an issue with a comment in their own words. The planner answers it with "Postponed:", and a kit script moves
+the issue back to `Backlog`. It is then not picked until the owner says to go on, which the planner answers with
+"Continued:", or moves it to `Todo`. No other role starts a comment with these words.
 
 ### Human steps
 
@@ -61,7 +71,6 @@ An issue with a human step is not ready, however clear it is. It is no obstacle 
 | `{{labels.blocked}}` | Another open issue blocks it. Mirrors GitHub's blocking links, which decide | a kit script; a human | a kit script, once every blocker is closed; a human |
 | `{{labels.needs_decision}}` | A question waits for a human (is it wanted, what exactly, how to split it, who does a human step); a comment asks it, or the text of an architecture proposal | triager, planner; auditor, on an architecture proposal it opens; a kit script that asks what blocks an issue, passes on why the implementer gave it up, or saw two runs crash on it before there was a pull request | a human |
 | `{{labels.ready_for_human}}` | A human does this work | a human only | a human only |
-| `{{labels.shortlist}}` | Optional: ready issues to pick before all others. It does not make an issue ready | a human only | a human only |
 | `{{labels.in_progress}}` | Claimed for an implementer session; a PR exists or is being made | a kit script | a kit script, when the session ends without a PR, or at the start of the next run when the earlier one crashed; on the bug about a broken base branch, when a merged PR did not help |
 | `{{labels.source_auditor}}` | Opened by auditor. A kit script keeps the focus of the last audit in the description of this label, so every audit needs it | auditor | never |
 | `{{labels.wontfix}}` | Will not be done | a human only | a human only |

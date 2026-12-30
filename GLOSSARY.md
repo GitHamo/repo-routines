@@ -58,7 +58,7 @@ The role that sorts new issues and shows whether they are real.
 _Avoid_: tester-issues
 
 **Planner**:
-The role that sizes issues and records what blocks them. A script picks the next one.
+The role that sizes issues, and records what blocks them and what the owner postponed. A script picks the next one.
 
 **Implementer**:
 The only role that writes code that is kept.
@@ -85,9 +85,17 @@ _Avoid_: Todo, verified
 A part of an issue that the implementer cannot do, such as adding a package, a secret or a check on a real device.
 _Avoid_: Manual step
 
-**Shortlist**:
-Ready issues that a human put ahead of all others, so they and their blockers are picked first.
-_Avoid_: Todo, queue
+**Backlog**:
+Open issues that are not chosen to be worked on next. Every issue starts here.
+_Avoid_: Leftover finding
+
+**Todo**:
+The short queue of issues to work on next, filled by a script and by the owner. They and their blockers are picked before the backlog.
+_Avoid_: Shortlist, ready issue, sprint
+
+**Postponed issue**:
+An issue that the owner put off in a comment. It stays in the backlog until the owner says to go on or moves it to Todo.
+_Avoid_: Blocked
 
 **Blocker**:
 An open issue that must be closed before another issue can start.

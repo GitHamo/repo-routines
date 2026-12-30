@@ -28,25 +28,8 @@ trap 'rm -rf "$work"' EXIT
 
 open_issues > "$work/issues.json"
 
-# The list already says which issues have such links, which saves many questions.
-blocked="$(jq -r '.[] | select((.issue_dependencies_summary // {}).total_blocked_by != 0) | .number' "$work/issues.json" | tr -d '\r')"
-for issue in $blocked; do
-  gh api --paginate "repos/$repo/issues/$issue/dependencies/blocked_by?per_page=100" \
-    --jq ".[] | select(.state == \"open\") | {issue: \"$issue\", id, url: .html_url}" >> "$work/blockers"
-done
-open_parents "$work/issues.json" > "$work/parents"
-touch "$work/blockers"
-
-list_prs open > "$work/prs.json"
-prs_of_issues "$work/prs.json" > "$work/prs-of-issues.json"
-
-labels="$(yq -o=json -I0 '.labels' "$(routines_config)")"
-result="$(jq -n --slurpfile issues "$work/issues.json" --slurpfile blockers "$work/blockers" --slurpfile parents "$work/parents" \
-  --slurpfile prs "$work/prs-of-issues.json" '
-    {issues: $issues[0], parents: ($parents | unique),
-     blockers: (reduce $blockers[] as $b ({}; .[$b.issue] += [$b | {id, url}])),
-     pull_requests: ($prs[0] | map_values(.[0].number))}' |
-  jq --argjson labels "$labels" --arg given "$number" --argjson large_too "$([ -n "${BUG:-}" ] && echo false || echo true)" -f "$KIT/scripts/rank-issues.jq")"
+rank_open_issues "$work" "$number" "$([ -n "${BUG:-}" ] && echo false || echo true)" > "$work/result.json"
+result="$(cat "$work/result.json")"
 
 from_result() { jq -r "$1" <<<"$result" | tr -d '\r'; }
 issue="$(from_result '.candidates[0].number // ""')"

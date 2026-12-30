@@ -4,7 +4,7 @@
 # remote (tests/world.sh). Runs locally and in the kit's CI, without network access.
 # Usage: selftest.sh [part...]   Parts: a role name, config-names, policies, start,
 #        fake-github, labels, time, claim, delivery, vet-prs, ci, rounds, further-rounds,
-#        ready-to-merge, blocked, pick, base, resume, pick-pr, revise, resolve, audit, triage, outsiders, session, template, install. Default: all.
+#        ready-to-merge, blocked, pick, queue, base, resume, pick-pr, revise, resolve, audit, triage, outsiders, session, template, install. Default: all.
 # Needs git, jq and mikefarah yq v4.
 # shellcheck disable=SC2001,SC2016,SC2031,SC2034,SC2329  # checks are eval'd strings that use variables set in the loop
 set -euo pipefail
@@ -18,7 +18,7 @@ export RUNNER_TEMP="$work" GITHUB_REPOSITORY="example/project"
 
 parts=" $* "
 for part in "$@"; do
-  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick base resume pick-pr revise resolve audit triage outsiders session template install " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
+  [ -f "$KIT/policies/$part.yml" ] || [[ " config-names policies start fake-github labels time claim delivery vet-prs ci rounds further-rounds ready-to-merge blocked pick queue base resume pick-pr revise resolve audit triage outsiders session template install " == *" $part "* ]] || { echo "Unknown part: $part" >&2; exit 2; }
 done
 wanted() { [ "$parts" = "  " ] || [[ "$parts" == *" $1 "* ]]; }
 
@@ -143,7 +143,10 @@ for name in $old_names; do : > ".routines/overrides/$name.md"; done
 check "old override files stop the run" '! run_config .routines/config.yml > "$work/msg" && message_lists_renames'
 for name in $old_names; do rm ".routines/overrides/$name.md"; done
 yq '.labels += {"verified": "a", "todo": "b", "human": "c"} | .limits.todo_wip = 3' .routines/config.yml > "$work/old-labels.yml"
-check "old label and limit settings stop the run" '! run_config "$work/old-labels.yml" > "$work/msg" && grep -qF "labels.verified -> labels.ready;" "$work/msg" && grep -qF "labels.todo -> labels.shortlist" "$work/msg" && grep -qF "labels.human -> labels.needs_decision" "$work/msg" && grep -qF "limits.todo_wip -> " "$work/msg"'
+check "old label and limit settings stop the run" '! run_config "$work/old-labels.yml" > "$work/msg" && grep -qF "labels.verified -> labels.ready;" "$work/msg" && grep -qF "labels.todo -> GitHub'"'"'s own issue status Todo" "$work/msg" && grep -qF "labels.human -> labels.needs_decision" "$work/msg" && grep -qF "limits.todo_wip -> " "$work/msg"'
+yq '.labels.shortlist = "first"' .routines/config.yml > "$work/old-shortlist.yml"
+check "a config with the old shortlist still runs, with a warning" 'run_config "$work/old-shortlist.yml" > "$work/msg" && grep -qF "::warning::labels.shortlist has no effect any more" "$work/msg"'
+check "a config without it gives no warning" 'run_config .routines/config.yml > "$work/msg" && ! grep -qF shortlist "$work/msg"'
 fi
 
 # shellcheck source-path=SCRIPTDIR source=../tests/world.sh
@@ -176,6 +179,8 @@ if wanted ready-to-merge; then source "$KIT/tests/ready-to-merge.sh"; fi
 if wanted blocked; then source "$KIT/tests/blocked.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/pick.sh
 if wanted pick; then source "$KIT/tests/pick.sh"; fi
+# shellcheck source-path=SCRIPTDIR source=../tests/queue.sh
+if wanted queue; then source "$KIT/tests/queue.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/base.sh
 if wanted base; then source "$KIT/tests/base.sh"; fi
 # shellcheck source-path=SCRIPTDIR source=../tests/resume.sh

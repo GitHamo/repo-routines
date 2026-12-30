@@ -30,7 +30,6 @@ labels:                       # role vocabulary -> label names in this repo
   needs_triage: needs-triage
   needs_info: needs-info
   ready: ready                # triage is finished, whether you or the triager finished it
-  shortlist: shortlist        # optional: ready issues you want picked first; "" = no shortlist
   in_progress: in-progress
   blocked: blocked
   needs_decision: needs-decision    # a question waits for you
@@ -55,6 +54,7 @@ limits:                       # a project may lower these; roles never exceed po
   items_per_run: 5
   auditor_new_issues: 10      # most new issues per auditor run, however many are already open
   triage_per_run: 15          # new issues the triager sorts per run; items_per_run limits how many it then verifies
+  todo_size: 4                # how many open issues a script keeps in GitHub's status Todo, which are picked first; 0 = you fill it yourself
   stale_branch_days: 14
 
 # When this project's scheduled runs happen. A run that starts inside the window ends by its end, also

@@ -6,7 +6,7 @@
 made() { github_changes | jq -r 'select(.change == "label create") | .name'; }
 configure() { yq -i "$1" "$project/.routines/config.yml"; }
 
-echo "== labels: a project that moves from v3, without a shortlist"
+echo "== labels: a project that moves from v3"
 new_world triager
 given_github <<'YAML'
 labels: [wontfix, "Size:S"]
@@ -14,19 +14,19 @@ issues:
   - { number: 1, title: Confirmed, labels: [verified] }
   - { number: 2, title: Question, labels: [needs-human] }
 YAML
-configure '.labels.shortlist = ""'
 run_kit sync-labels.sh
 check "label sync succeeds" '[ "$status" = 0 ]'
 check "the new labels are created" '[ "$(made | grep -xE "ready-for-human|ready-to-merge" | sort | paste -sd " ")" = "ready-for-human ready-to-merge" ]'
 check "existing labels are left alone, whatever their case" '! made | grep -qixE "wontfix|size:S"'
-check "an empty shortlist creates no label" '! made | grep -qxE "|shortlist|todo"'
+check "the queue is a status, not a label" '! made | grep -qxE "|shortlist|todo"'
 check "a renamed label keeps its issues" '[ "$(gh issue list --json number,labels --jq "sort_by(.number) | .[] | \"\(.number) \(.labels[0].name)\"")" = "$(printf "1 ready-for-agent\n2 needs-decision")" ]'
 
-echo "== labels: the project adds a shortlist"
+echo "== labels: a config that still has a shortlist"
 : > "$FAKE_GITHUB/changes"
-configure 'del(.labels.shortlist)'
+configure '.labels.shortlist = "shortlist"'
 run_kit sync-labels.sh
-check "only the shortlist label is created" '[ "$status" = 0 ] && [ "$(github_changes | jq -r "\"\(.change) \(.name)\"")" = "label create shortlist" ]'
+check "the sync succeeds and creates no label for it" '[ "$status" = 0 ] && [ -z "$(github_changes)" ]'
+configure 'del(.labels.shortlist)'
 
 : > "$FAKE_GITHUB/changes"
 configure '.labels.blocked = null'

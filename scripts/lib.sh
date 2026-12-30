@@ -241,6 +241,61 @@ open_parents() {
   done
 }
 
+# Prints a line "NUMBER COMMENT HANDLED" for each issue in file $1 (from open_issues) that the owner postponed: the
+# planner's comment that says so, and whether scripts/fill-todo.sh dealt with it (true or false). With $2, only issues
+# with that label. The planner's "Postponed:" or "Continued:" only counts when a comment of the owner came after the one
+# before it; the last one that counts decides. Needs gh.
+postponed_issues() {
+  local repo issue issues comments
+  repo="$(config_get repo)"
+  issues="$(jq -r --arg only "${2:-}" '.[] | select(.comments != 0)
+    | select($only == "" or any(.labels[]; (.name | ascii_downcase) == ($only | ascii_downcase))) | .number' "$1" | tr -d '\r')" || return 1
+  for issue in $issues; do
+    comments="$(gh api --paginate "repos/$repo/issues/$issue/comments?per_page=100")" || return 1
+    jq -rs --arg n "$issue" '
+      reduce (add // [] | sort_by(.created_at)[]) as $c ({owner: false, last: null};
+        ($c.body // "") as $body
+        | if $c | '"$by_owner"' then .owner = true
+          elif .owner and $c.user.login == "github-actions[bot]" and ($body | test("^\\s*(Postponed|Continued):"))
+            and ($body | test("<!-- *routine:planner +item:issue#\($n) "))
+          then {owner: false, last: {id: $c.id, postponed: ($body | test("^\\s*Postponed:")),
+            handled: ($body | test("<!-- *routine:fill-todo +item:issue#\($n) "))}}
+          else . end)
+      | .last | select(. != null and .postponed) | "\($n) \(.id) \(.handled)"' <<<"$comments" | tr -d '\r' || return 1
+  done
+}
+
+# Ranks the open issues in $1/issues.json (from open_issues) with scripts/rank-issues.jq and prints its answer.
+# $2: the number of the only issue that may be picked, or ""; $3: true when that one may have size L. The directory $1
+# is for this script to work in. Needs gh.
+rank_open_issues() {
+  local dir="$1" given="${2:-}" large_too="${3:-true}" repo blocked issue labels
+  repo="$(config_get repo)"
+  # The list already says which issues have such links, which saves many questions.
+  blocked="$(jq -r '.[] | select((.issue_dependencies_summary // {}).total_blocked_by != 0) | .number' "$dir/issues.json" | tr -d '\r')" || return 1
+  : > "$dir/blockers"
+  for issue in $blocked; do
+    gh api --paginate "repos/$repo/issues/$issue/dependencies/blocked_by?per_page=100" \
+      --jq ".[] | select(.state == \"open\") | {issue: \"$issue\", id, url: .html_url}" >> "$dir/blockers" || return 1
+  done
+  open_parents "$dir/issues.json" > "$dir/parents" || return 1
+  # An issue the owner gave is worked on, postponed or not.
+  : > "$dir/postponed-ready"
+  if [ -z "$given" ]; then
+    postponed_issues "$dir/issues.json" "$(config_get labels.ready)" > "$dir/postponed-ready" || return 1
+  fi
+  list_prs open > "$dir/prs.json" || return 1
+  prs_of_issues "$dir/prs.json" > "$dir/prs-of-issues.json" || return 1
+  labels="$(yq -o=json -I0 '.labels' "$(routines_config)")" || return 1
+  jq -n --slurpfile issues "$dir/issues.json" --slurpfile blockers "$dir/blockers" --slurpfile parents "$dir/parents" \
+    --slurpfile prs "$dir/prs-of-issues.json" --rawfile postponed "$dir/postponed-ready" '
+      {issues: $issues[0], parents: ($parents | unique),
+       blockers: (reduce $blockers[] as $b ({}; .[$b.issue] += [$b | {id, url}])),
+       postponed: ($postponed | split("\n") | map(select(. != "") | split(" ") | {(.[0]): (.[2] == "true")}) | add // {}),
+       pull_requests: ($prs[0] | map_values(.[0].number))}' |
+    jq --argjson labels "$labels" --arg given "$given" --argjson large_too "$large_too" -f "$KIT/scripts/rank-issues.jq"
+}
+
 # Prints when a routine claimed issue $1 (labels.in_progress), as GitHub writes it. Prints nothing when the
 # issue has no claim, or when someone else set the label last. Needs gh.
 claimed_at() {
@@ -344,6 +399,14 @@ ci_failures() {
   printf '%s\n' "$runs" "$statuses" | sed '/^$/d' | LC_ALL=C sort -u
 }
 
+# Says that a config (merged file $1) still sets labels.shortlist. It has no effect any more, but it stops no run:
+# projects get a new version of the kit without changing their config.
+warn_old_shortlist() {
+  if [ -n "$(yq -r '.labels.shortlist // ""' "$1")" ]; then
+    echo "::warning::labels.shortlist has no effect any more: give an issue GitHub's own status Todo instead, and remove the setting from .routines/config.yml."
+  fi
+}
+
 # Stops when a config (merged file $1) or an override file uses a name from an earlier kit version.
 # Such a setting would be ignored silently, so say what replaces it.
 refuse_old_names() {
@@ -361,9 +424,9 @@ refuse_old_names() {
   done <<'NAMES'
 roles_enabled routines_enabled, which lists routines such as triage-issues, not roles
 labels.verified labels.ready
-labels.todo labels.shortlist, or labels.ready if that label means that triage is finished
+labels.todo GitHub's own issue status Todo, or labels.ready if that label means that triage is finished
 labels.human labels.needs_decision for questions to you, labels.ready_for_human for work a human does
-limits.todo_wip nothing: remove it, the planner no longer fills a queue
+limits.todo_wip limits.todo_size, how many issues a script keeps in the status Todo
 NAMES
   [ -n "$found" ] || return 0
   echo "::error::Names changed in the kit. Update .routines/config.yml (models, labels, limits, routines_enabled) and .routines/overrides/:$found"

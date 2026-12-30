@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.2.0
+
+- **A queue with GitHub's own issue status.** Every issue starts in `Backlog`. Before each pick, a script fills `Todo` up to the new setting
+  `limits.todo_size` (4), and issues in `Todo` are picked first. You can fill it yourself, for example with a sprint: a full queue is left alone.
+- Comment on an issue that it is postponed, and the next run that picks an issue moves it back to `Backlog` and leaves it there until you say to go on
+  or move it to `Todo`.
+- `labels.shortlist` is gone: `Todo` replaces it. A config that still sets it gets a warning. Move open issues with that label
+  to `Todo` yourself; the label is not deleted.
+
 ## v4.1.0
 
 - The auditor may start the project's app and write throwaway scripts, to show that a finding is real. It gets the same toolchain as

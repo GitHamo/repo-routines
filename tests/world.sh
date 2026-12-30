@@ -15,9 +15,10 @@
 #   labels: [todo]
 #   issues:
 #     - { number: 5, title: A, body: B, state: closed, author: ann, created_at: 2026-01-01T00:00:00Z,
-#         labels: [todo], labeled_by: ann, labeled_at: ..., blocked_by: [4], sub_issues: [3],
+#         labels: [todo], labeled_by: ann, labeled_at: ..., blocked_by: [4], sub_issues: [3], status: Todo, milestone: 1,
 #         comments: [{ author: ann, body: Hi, created_at: ..., association: MEMBER }] }
-#   pull_requests:              # as an issue without blocked_by and sub_issues, and also:
+#         (the status is Backlog when none is given; null = GitHub has no statuses)
+#   pull_requests:              # as an issue without blocked_by, sub_issues, status and milestone, and also:
 #     - { number: 6, head: claude/5-a, base: develop, draft: true, fork: true, merged_at: ...,
 #         mergeable: false, sha: ..., checks: [{ name: tests, status: completed, conclusion: failure }],
 #         suites: [{ app: github-actions, status: completed, conclusion: action_required }],
@@ -87,7 +88,7 @@ given_github() {
     ["number", "title", "body", "state", "author", "labels", "created_at", "comments", "labeled_by", "labeled_at"] as $shared
     | (. // {}) | known("top-level"; ["labels", "issues", "pull_requests"])
     | { labels: (.labels // []),
-        issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues"]) | { blocked_by: [], sub_issues: [] } + item)),
+        issues: (.issues // [] | map(known("issue"; $shared + ["blocked_by", "sub_issues", "status", "milestone"]) | { blocked_by: [], sub_issues: [], status: "Backlog" } + item)),
         pull_requests: (.pull_requests // [] | map(
           known("pull request"; $shared + ["head", "base", "draft", "fork", "merged_at", "mergeable", "sha", "checks", "suites", "statuses", "reviews", "review_comments", "closes"])
           | if .head and .base then . else error("given_github: a pull request needs head and base") end

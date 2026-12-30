@@ -12,9 +12,9 @@ picks() { given_github <<<"issues:"$'\n'"$3"; want="$2"; pick; check "$1" 'picke
 
 echo "== pick: the order"
 new_world planner
-picks "the shortlist before size" 3 '
+picks "Todo before size" 3 '
   - { number: 2, labels: [ready-for-agent, "size:S", "type:bug"] }
-  - { number: 3, labels: [ready-for-agent, "size:M", shortlist] }'
+  - { number: 3, labels: [ready-for-agent, "size:M"], status: Todo }'
 picks "size before bug" 3 '
   - { number: 2, labels: [ready-for-agent, "size:M", "type:bug"] }
   - { number: 3, labels: [ready-for-agent, "size:S"] }'
@@ -45,29 +45,29 @@ check "and the report says so" 'says "Picked #2: size M, 2 issues wait behind it
 picks "also through an issue that is not ready" 2 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
   - { number: 3, blocked_by: [2] }
-  - { number: 4, labels: [ready-for-agent, "size:M", shortlist], blocked_by: [3] }
+  - { number: 4, labels: [ready-for-agent, "size:M"], status: Todo, blocked_by: [3] }
   - { number: 5, labels: [ready-for-agent, "size:S"] }'
 picks "but not of an issue that waits for more than a blocker" 5 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
   - { number: 3, labels: [ready-for-agent, "size:S", needs-decision], blocked_by: [2] }
-  - { number: 4, labels: ["size:S", shortlist], blocked_by: [2] }
+  - { number: 4, labels: ["size:S"], status: Todo, blocked_by: [2] }
   - { number: 5, labels: [ready-for-agent, "size:S"] }'
-picks "a shortlisted issue lifts its blocker, also when it cannot be picked itself" 2 '
+picks "an issue in Todo lifts its blocker, also when it cannot be picked itself" 2 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
   - { number: 3, blocked_by: [2] }
-  - { number: 4, labels: [ready-for-agent, "size:L", needs-decision, shortlist], blocked_by: [3] }
+  - { number: 4, labels: [ready-for-agent, "size:L", needs-decision], status: Todo, blocked_by: [3] }
   - { number: 5, labels: [ready-for-agent, "size:S", "type:bug"] }'
-check "and the report says so" 'says "Picked #2: size M, 2 issues wait behind it, on the shortlist through #4."'
-picks "it lifts only that far: size still decides on the shortlist" 5 '
+check "and the report says so" 'says "Picked #2: size M, 2 issues wait behind it, goes first for #4 in Todo."'
+picks "it lifts only that far: size still decides in Todo" 5 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
-  - { number: 4, labels: [ready-for-agent, "size:S", ready-for-human, shortlist], blocked_by: [2] }
-  - { number: 5, labels: [ready-for-agent, "size:S", shortlist] }'
-picks "a shortlisted duplicate, wontfix or issue in a circle lifts nothing" 5 '
+  - { number: 4, labels: [ready-for-agent, "size:S", ready-for-human], status: Todo, blocked_by: [2] }
+  - { number: 5, labels: [ready-for-agent, "size:S"], status: Todo }'
+picks "a duplicate, wontfix or issue in a circle lifts nothing, also in Todo" 5 '
   - { number: 2, labels: [ready-for-agent, "size:M"] }
-  - { number: 3, labels: [ready-for-agent, "size:S", duplicate, shortlist], blocked_by: [2] }
-  - { number: 4, labels: [ready-for-agent, "size:S", wontfix, shortlist], blocked_by: [2] }
+  - { number: 3, labels: [ready-for-agent, "size:S", duplicate], status: Todo, blocked_by: [2] }
+  - { number: 4, labels: [ready-for-agent, "size:S", wontfix], status: Todo, blocked_by: [2] }
   - { number: 5, labels: [ready-for-agent, "size:S"] }
-  - { number: 6, labels: [ready-for-agent, "size:S", shortlist], blocked_by: [2, 7] }
+  - { number: 6, labels: [ready-for-agent, "size:S"], status: Todo, blocked_by: [2, 7] }
   - { number: 7, blocked_by: [6] }'
 
 echo "== pick: who is left out"
@@ -133,7 +133,7 @@ picks "no issues at all" "" '
 echo "== pick: a given issue"
 given_github <<'YAML'
 issues:
-  - { number: 2, labels: [ready-for-agent, "size:S", shortlist] }
+  - { number: 2, labels: [ready-for-agent, "size:S"], status: Todo }
   - { number: 3, labels: [ready-for-agent, "size:L"] }
   - { number: 4, labels: [ready-for-agent] }
   - { number: 5, labels: [ready-for-agent], blocked_by: [2] }
@@ -142,7 +142,7 @@ issues:
   - { number: 8, state: closed, labels: [ready-for-agent] }
 YAML
 pick 3
-check "goes before the shortlist, also at size L" 'picked 3'
+check "goes before Todo, also at size L" 'picked 3'
 pick 4
 check "and without a size" 'picked 4'
 refused() { given="$2" reason="$3"; pick "$given"; check "$1" 'picked "" && says "- #$given: $reason" && grep -qF "::warning::Nothing was done for the given issue #$given: $reason" <<<"$output"'; }

@@ -48,6 +48,9 @@ ask again. The footer of that comment names the script instead of a role.
 The marker `<!-- routine:audit-leftovers -->` has no item and no revision. It is on one closed issue, in which a kit script keeps
 the findings an audit had no room for. That issue is no finding and no work: every role leaves it alone.
 
+A marker of `fill-todo` belongs to a kit script as well. It is added to a comment of the planner that starts with "Postponed:", and shows
+that the issue was moved back to `Backlog` for it. Its revision names that comment: `comment-ID`.
+
 A marker of `next-step` belongs to a kit script too: it counts one rejected round of a pull request, and
 its comment says why the round was rejected. The rounds are those markers since the owner's last comment.
 

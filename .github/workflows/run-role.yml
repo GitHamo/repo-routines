@@ -413,6 +413,12 @@ jobs:
           NUMBER: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
           KIT: .routines-kit
         run: bash "$KIT/scripts/sync-blocked.sh"
+      - name: Fill the queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.base.outputs.bug || needs.start.outputs.number }}
+          KIT: .routines-kit
+        run: bash "$KIT/scripts/fill-todo.sh"
       - name: Pick the issue
         id: pick
         env:

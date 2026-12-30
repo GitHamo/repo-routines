@@ -26,7 +26,9 @@ commands:
 # Map role vocabulary to labels this repo already uses (optional):
 # labels:
 #   ready: ready-for-agent      # triage is finished, whoever finished it
-#   shortlist: ""               # no shortlist
+
+# How many issues a script keeps in GitHub's status Todo, which are picked first (optional; 0 = you fill it yourself):
+# limits: { todo_size: 4 }
 
 docs: [AGENTS.md]
 
