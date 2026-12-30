@@ -43,6 +43,16 @@ _Avoid_: Slot, schedule
 The role that looks for problems in the whole codebase and reports them as issues.
 _Avoid_: Scanner, reviewer-scan
 
+**Focus**:
+What one audit goes deep on, next to security and dependencies. It rotates through `auditor.focuses`.
+
+**Leftover finding**:
+A finding an audit had no room for. A script keeps it for the next audit; it has no issue of its own yet.
+_Avoid_: Backlog
+
+**Related repository**:
+Another repository the auditor may read to compare with, such as the API that the project calls.
+
 **Triager**:
 The role that sorts new issues and shows whether they are real.
 _Avoid_: tester-issues

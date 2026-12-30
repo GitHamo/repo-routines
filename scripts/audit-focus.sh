@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chooses the focus of an audit: the one after the focus of the last audit, in the order of $focuses. The
+# Chooses the focus of an audit: the one after the focus of the last audit, in the order of auditor.focuses. The
 # description of the label labels.source_auditor remembers it ("... Last focus: bugs"), because an audit
 # without findings leaves no issue. You can change it there. The rest of the description is kept, cut when it gets too long.
 # It is written before Claude starts, so an audit that ends early counts too: a focus that never ends in
@@ -9,7 +9,10 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 source "$KIT/scripts/lib.sh"
 
-focuses='["bugs", "code-smells", "architecture"]'   # each is described in roles/auditor.md
+known='["bugs", "code-smells", "architecture", "accessibility", "delivery"]'   # each is described in roles/auditor.md
+focuses="$(yq -o=json -I0 '.auditor.focuses // []' "$(routines_config)" | tr -d '\r')"
+jq -en --argjson f "$focuses" --argjson known "$known" '($f | type) == "array" and $f != [] and $f - $known == []' > /dev/null ||
+  { echo "::error::auditor.focuses in .routines/config.yml must list one or more of $(jq -r 'join(", ")' <<<"$known" | tr -d '\r')."; exit 1; }
 
 label="$(config_get labels.source_auditor)"
 [ -n "$label" ] || { echo "::error::labels.source_auditor in .routines/config.yml needs a name: an audit finds its earlier issues and its last focus by that label."; exit 1; }

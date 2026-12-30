@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The auditor may start the project's app and write throwaway scripts, to show that a finding is real. It gets the same toolchain as
+  the triager and the tester, still without the permission to push, and up to 150 turns instead of 80.
+- Two more focuses rotate: `accessibility` and `delivery` (tests, CI, settings, documentation). So each focus now comes
+  back after five audits instead of three. The new setting `auditor.focuses` leaves some out.
+- Findings above the limit of an audit are kept for the next one, in one closed issue that a script writes.
+- New setting `auditor.related_repos`: repositories the auditor may read to compare, such as the API a project calls. Private ones need
+  `ROUTINES_READ_TOKEN` with read access to them.
+
 ## v4.0.3
 
 - The triager no longer calls an issue ready when a part of it is a **human step**: a new or changed package, a secret or

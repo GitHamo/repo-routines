@@ -70,6 +70,12 @@ routines_enabled: [audit-codebase, triage-issues, resolve-issue, revise-pr, vet-
 cleaner:
   delete: false               # false = report only. Set true once the reports look right.
 
+auditor:
+  # What audits go deep on, one per audit, in this order. Leave out what does not fit, e.g. accessibility without a user interface.
+  focuses: [bugs, code-smells, architecture, accessibility, delivery]
+  # Repositories the auditor may read to compare, e.g. ["you/your-api"]. Private ones need the secret ROUTINES_READ_TOKEN.
+  related_repos: []
+
 # Model per role, all in one place. A project overrides one role with e.g. models: { planner: sonnet }.
 # Allowed: haiku, sonnet, opus. Turn limits and tools stay in policies/<role>.yml.
 models:

@@ -36,5 +36,8 @@ docs: [AGENTS.md]
 # A run that starts inside this window ends by its end; any other run may take 150 minutes (optional):
 # time_window: { start: "01:00", end: "05:00", timezone: Europe/Berlin }
 
+# What audits go deep on in turn, and repositories to compare with (optional):
+# auditor: { focuses: [bugs, code-smells, architecture, delivery], related_repos: ["you/your-api"] }
+
 cleaner:
   delete: false           # report only until you trust it

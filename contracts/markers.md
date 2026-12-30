@@ -45,6 +45,9 @@ line; otherwise the issue was only sorted.
 A marker of `sync-blocked` belongs to a kit script: it asked what blocks the issue, and does not
 ask again. The footer of that comment names the script instead of a role.
 
+The marker `<!-- routine:audit-leftovers -->` has no item and no revision. It is on one closed issue, in which a kit script keeps
+the findings an audit had no room for. That issue is no finding and no work: every role leaves it alone.
+
 A marker of `next-step` belongs to a kit script too: it counts one rejected round of a pull request, and
 its comment says why the round was rejected. The rounds are those markers since the owner's last comment.
 

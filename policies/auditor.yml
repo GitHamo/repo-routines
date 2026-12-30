@@ -1,5 +1,5 @@
 role: auditor
-summary: Scans the whole codebase for problems and opens a few well-evidenced issues. Never changes code.
+summary: Scans the whole codebase for problems and opens a few well-evidenced issues. May run the project and write throwaway scripts locally; never changes code that is kept.
 
 github:                     # must match every auditor session in run-role.yml
   contents: read
@@ -9,16 +9,29 @@ runtime:
   install: true             # dependency audits need installed packages
 
 claude:
-  max_turns: 80
+  max_turns: 150
   allowed_tools:
     - Read
     - Grep
     - Glob
+    - Write                   # throwaway scripts and the leftover findings, in .routines-out
     - Bash(git log *)
     - Bash(git show *)
     - Bash(git ls-files *)
     - Bash({{commands.audit}} *)
     - Bash({{commands.static}} *)
+    - Bash({{commands.test}} *)
+    - Bash({{commands.test_js}} *)
+    - Bash({{commands.browser}} *)
+    - Bash({{commands.build}} *)
+    # The machine's toolchain, to start the project's app and show that a finding is real. These can run any
+    # code as the runner's user, so use them only on repos you trust. The job's token cannot push.
+    - Bash(npm *)
+    - Bash(npx *)
+    - Bash(node *)
+    - Bash(php *)
+    - Bash(composer *)
+    - Bash(./vendor/bin/*)
     - Bash(gh issue list *)
     - Bash(gh issue view *)
     - Bash(gh issue create *)
@@ -29,9 +42,9 @@ claude:
     - Skill(code-review)
   disallowed_tools:
     - Edit
-    - Write
     - NotebookEdit
     - AskUserQuestion         # nobody is there to answer
+    - Bash(npm publish *)
     - Bash(git push *)
     - Bash(git commit *)
     - Bash(gh issue close *)

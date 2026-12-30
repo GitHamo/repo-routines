@@ -75,13 +75,13 @@ for policy in "$KIT"/policies/*.yml; do
   check "argv file matches text args" '[ "$(printf "\"%s\" " "${argv[@]:5}" | grep -o "\"Bash" | wc -l)" = "$(grep -o "\"Bash" <<<"$args" | wc -l)" ]'
 
   case "$ROLE" in
-    triager|tester)
+    auditor|triager|tester)
       check "tester may use the toolchain" '[ "$(grep -oE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args%%--disallowedTools*}" | sort -u | wc -l)" = 5 ] && ! grep -qE "\"Bash\((npm|npx|node|php|composer) \*\)\"" <<<"${args#*--disallowedTools}"'
       check "tester cannot commit or push" 'denied="${args#*--disallowedTools}"; grep -qF "Bash(git commit *)" <<<"$denied" && grep -qF "Bash(git push *)" <<<"$denied"' ;;
     *) check "no open toolchain" '! grep -qE "\"Bash\((npm|npx|node|php) \*\)" <<<"$args"' ;;
   esac
   case "$ROLE" in
-    triager|tester|implementer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
+    auditor|triager|tester|implementer) check "build command filled" 'grep -qF "Bash(npm run build *)" <<<"$args"' ;;
   esac
 
   if [[ " $(yq -r '.routines.vet-prs.roles | join(" ")' "$KIT/contracts/routines.yml") " == *" $ROLE "* ]]; then
@@ -99,7 +99,7 @@ for policy in "$KIT"/policies/*.yml; do
 
   if [ "$ROLE" = auditor ]; then
     denied="${args#*--disallowedTools}"
-    for never in Edit Write NotebookEdit AskUserQuestion "Bash(git commit *)" "Bash(git push *)" "Bash(gh issue edit *)" "Bash(gh issue close *)"; do
+    for never in Edit NotebookEdit AskUserQuestion "Bash(git commit *)" "Bash(git push *)" "Bash(gh issue edit *)" "Bash(gh issue close *)"; do
       check "auditor never uses: $never" 'grep -qF "\"$never\"" <<<"$denied"'
     done
     for skill in diagnosing-bugs codebase-design improve-codebase-architecture code-review; do

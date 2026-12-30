@@ -5,7 +5,7 @@
 # written to $FAKE_GITHUB/unexpected, which fails the test. Add a call here when the kit needs it.
 #   gh repo view --json nameWithOwner
 #   gh label list|create|edit
-#   gh issue list|view|create|edit|comment     gh pr list|view|create|edit|comment
+#   gh issue list|view|create|edit|comment|close     gh pr list|view|create|edit|comment
 #   gh api [--paginate] repos/R/...   (GET) issues, issues/N, issues/N/comments, issues/N/events (labels only),
 #     issues/N/dependencies/blocked_by, pulls, pulls/N, pulls/N/reviews, pulls/N/comments,
 #     issues/comments, pulls/comments, issues/N/sub_issues, commits/SHA/check-runs, commits/SHA/check-suites, commits/SHA/status
@@ -179,6 +179,7 @@ item_command() {
     view) parse "--json --jq" "" "$@"; need --json ;;
     edit) parse "--add-label --remove-label --title --body --body-file" "" "$@" ;;
     comment) parse "--body --body-file" "" "$@" ;;
+    close) [ "$kind" = issue ] || unexpected "only issues are closed"; parse "--reason" "" "$@" ;;
     *) unexpected "not known to the fake" ;;
   esac
 
@@ -188,6 +189,7 @@ item_command() {
   [ -n "$found" ] || refuse "GraphQL: Could not resolve to $kind number $number."
   case "$action" in
     view) print "cli_$kind" <<<"$found"; return ;;
+    close) change "issue close" "{\"number\": $number}" '(.issues[] | select(.number == $c.number) | .state) = "closed"' ;;
     edit)
       labels_exist "${opt[--add-label]:-}"
       details="$(jq -nc --argjson n "$number" --arg add "${opt[--add-label]:-}" --arg remove "${opt[--remove-label]:-}" \

@@ -154,6 +154,7 @@ jobs:
         with:
           role: auditor
           minutes: ${{ steps.time.outputs.minutes }}
+          read_token: ${{ secrets.ROUTINES_READ_TOKEN }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           gh_token: ${{ github.token }}
           private_packages_token: ${{ secrets.PRIVATE_PACKAGES_TOKEN }}
